@@ -23,6 +23,7 @@ const PDFEngine = {
 
     // ── Image loader ─────────────────────────────────────────
     async _loadImg(src) {
+        if (!src) return null;
         return new Promise(resolve => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
@@ -39,7 +40,7 @@ const PDFEngine = {
     },
 
     // ── Bootstrap a new PDF document ─────────────────────────
-    async init(headerSrc = 'AMK Header.png', footerSrc = 'AKM Footer.png') {
+    async init(headerSrc = 'img/AMK Header.png', footerSrc = 'img/AKM Footer.png') {
         const { jsPDF } = window.jspdf;
         this.doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
         this.headerImg = await this._loadImg(headerSrc);

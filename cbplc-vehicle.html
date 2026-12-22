@@ -1101,15 +1101,9 @@ async function saveDraft() {
     const formData = collectFormData();
     formData._savedAt = new Date().toISOString();
     try {
-        let result;
-        if (currentSubmissionId) {
-            result = await db.from('submissions').update({ form_data: formData, status: 'draft' }).eq('id', currentSubmissionId).select().single();
-        } else {
-            result = await db.from('submissions').insert({ user_id: currentUserId, form_data: formData, status: 'draft' }).select().single();
-        }
-        if (result.error) throw result.error;
-        currentSubmissionId = result.data.id;
-        history.replaceState({}, '', `CBPLC%20vehicle.html?id=${currentSubmissionId}`);
+        const sub = await DB.saveDraft(currentUserId, formData, currentSubmissionId);
+        currentSubmissionId = sub.id;
+        history.replaceState({}, '', `cbplc-vehicle.html?id=${currentSubmissionId}`);
         setSaveStatus('saved');
         UI.showToast('Draft saved', 'success', 2000);
     } catch(err) { setSaveStatus('unsaved'); UI.showToast('Save failed: ' + err.message, 'error'); }
@@ -1132,17 +1126,10 @@ async function submitReport() {
     if (!confirm('Submit this report? You can still view it after submission.')) return;
     setSaveStatus('saving');
     const formData = collectFormData();
-    formData._submittedAt = new Date().toISOString();
     try {
-        let result;
-        if (currentSubmissionId) {
-            result = await db.from('submissions').update({ form_data: formData, status: 'submitted' }).eq('id', currentSubmissionId).select().single();
-        } else {
-            result = await db.from('submissions').insert({ user_id: currentUserId, form_data: formData, status: 'submitted' }).select().single();
-        }
-        if (result.error) throw result.error;
-        currentSubmissionId = result.data.id;
-        history.replaceState({}, '', `CBPLC%20vehicle.html?id=${currentSubmissionId}`);
+        const sub = await DB.submitReport(currentUserId, formData, currentSubmissionId);
+        currentSubmissionId = sub.id;
+        history.replaceState({}, '', `cbplc-vehicle.html?id=${currentSubmissionId}`);
         const badge = document.getElementById('status-indicator');
         badge.style.display = 'inline-flex';
         badge.className = 'status-badge status-submitted';

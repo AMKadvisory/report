@@ -62,8 +62,8 @@ const EBLFlatPDF = {
             img.src = src;
         });
 
-        const headerImg = await loadImg(null);
-        const footerImg = await loadImg(null);
+        const headerImg = await loadImg('img/AMK Header.png');
+        const footerImg = await loadImg('img/AKM Footer.png');
 
         // ── Typography helpers (were E.bold / E.normal / E.italic) ──
         const bold   = (sz = 10) => { doc.setFont('times', 'bold');   doc.setFontSize(sz); doc.setTextColor(0,0,0); };

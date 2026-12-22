@@ -5,6 +5,15 @@
 // ═══════════════════════════════════════════════════════════
 const DB = {
 
+    // The dashboard caches its report list in sessionStorage; any write
+    // must invalidate it or the dashboard shows stale statuses.
+    _invalidateDashboardCache() {
+        try {
+            sessionStorage.removeItem('amk_submissions_cache');
+            sessionStorage.removeItem('amk_submissions_cache_v2');
+        } catch (e) { /* sessionStorage unavailable */ }
+    },
+
     // ── Submissions ──────────────────────────────────────────
 
     async getSubmission(id) {
@@ -43,43 +52,64 @@ const DB = {
     },
 
     async saveDraft(userId, formData, existingId = null) {
+        // Autosave must never downgrade a submitted/reviewed report back
+        // to draft just because someone opened it and typed something.
+        let status = 'draft';
+        if (existingId) {
+            const { data: existing } = await db.from('submissions')
+                .select('status').eq('id', existingId).maybeSingle();
+            if (existing && existing.status && existing.status !== 'draft') {
+                status = existing.status;
+            }
+        }
         const payload = {
             user_id:    userId,
             form_data:  formData,
             form_type:  formData._formType || 'vehicle-valuation',
-            status:     'draft',
+            status:     status,
             updated_at: new Date().toISOString()
         };
         if (existingId) {
             const { data, error } = await db.from('submissions')
                 .update(payload).eq('id', existingId).select().single();
             if (error) throw error;
+            this._invalidateDashboardCache();
             return data;
         } else {
             const { data, error } = await db.from('submissions')
                 .insert(payload).select().single();
             if (error) throw error;
+            this._invalidateDashboardCache();
             return data;
         }
     },
 
     async submitReport(userId, formData, existingId = null) {
+        // Re-submitting an already reviewed report keeps it reviewed.
+        let status = 'submitted';
+        if (existingId) {
+            const { data: existing } = await db.from('submissions')
+                .select('status').eq('id', existingId).maybeSingle();
+            if (existing && existing.status === 'reviewed') status = 'reviewed';
+        }
         const payload = {
             user_id:    userId,
             form_data:  { ...formData, _submittedAt: new Date().toISOString() },
             form_type:  formData._formType || 'vehicle-valuation',
-            status:     'submitted',
+            status:     status,
             updated_at: new Date().toISOString()
         };
         if (existingId) {
             const { data, error } = await db.from('submissions')
                 .update(payload).eq('id', existingId).select().single();
             if (error) throw error;
+            this._invalidateDashboardCache();
             return data;
         } else {
             const { data, error } = await db.from('submissions')
                 .insert(payload).select().single();
             if (error) throw error;
+            this._invalidateDashboardCache();
             return data;
         }
     },
@@ -89,11 +119,13 @@ const DB = {
             .update({ status: 'reviewed', updated_at: new Date().toISOString() })
             .eq('id', id);
         if (error) throw error;
+        this._invalidateDashboardCache();
     },
 
     async deleteSubmission(id) {
         const { error } = await db.from('submissions').delete().eq('id', id);
         if (error) throw error;
+        this._invalidateDashboardCache();
     },
 
     // ── Stats ─────────────────────────────────────────────────

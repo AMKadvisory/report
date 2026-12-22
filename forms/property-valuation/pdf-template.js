@@ -21,7 +21,7 @@ const PropertyValuationPDF = {
         //  Init document FIRST — this sets E.doc to a live jsPDF
         //  instance. Destructuring before this call captures null.
         // ════════════════════════════════════════════════════
-        let y = await E.init('AMK Header.png', 'AKM Footer.png');
+        let y = await E.init('img/AMK Header.png', 'img/AKM Footer.png');
 
         // Destructure AFTER init so doc is the live jsPDF instance
         const { doc, PW, ML, CW, CONTENT_BOTTOM } = E;

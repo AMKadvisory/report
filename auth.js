@@ -11,8 +11,10 @@ const Auth = {
     },
 
     async getProfile(userId) {
-        const { data, error } = await db.from('profiles').select('*').eq('id', userId).single();
-        if (error) throw error;
+        // maybeSingle: a missing profile row (e.g. first login before the
+        // profile sync has run) must not crash the dashboard.
+        const { data, error } = await db.from('profiles').select('*').eq('id', userId).maybeSingle();
+        if (error) { console.warn('getProfile:', error.message); return null; }
         return data;
     },
 
@@ -20,12 +22,10 @@ const Auth = {
     // This ensures admin dashboard always sees the latest display name
     async syncProfile(session) {
         const metaName = session.user?.user_metadata?.full_name;
-        if (metaName) {
-            await db.from('profiles').upsert(
-                { id: session.user.id, full_name: metaName },
-                { onConflict: 'id' }
-            );
-        }
+        const patch = { id: session.user.id, email: session.user.email };
+        if (metaName) patch.full_name = metaName;
+        const { error } = await db.from('profiles').upsert(patch, { onConflict: 'id' });
+        if (error) console.warn('syncProfile:', error.message);
     },
 
     // Use for regular user pages (form, dashboard)
@@ -42,7 +42,7 @@ const Auth = {
         if (!session) { window.location.href = 'index.html'; return null; }
         await this.syncProfile(session);
         const { data: profile, error } = await db.from('profiles')
-            .select('*').eq('id', session.user.id).single();
+            .select('*').eq('id', session.user.id).maybeSingle();
         if (error || profile?.role !== 'admin') {
             window.location.href = 'dashboard.html';
             return null;

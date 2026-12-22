@@ -90,6 +90,13 @@
                 </div>
                 <div class="general-error" id="login-err"></div>
                 <button class="btn btn-primary" id="login-btn" onclick="handleLogin()">Sign In</button>
+                <div style="text-align:center;margin-top:.9rem;">
+                    <button type="button" id="forgot-btn" onclick="handleForgotPassword()"
+                        style="background:none;border:none;cursor:pointer;font-family:var(--font-b);font-size:.85rem;color:var(--gold);text-decoration:underline;">
+                        Forgot password?
+                    </button>
+                </div>
+                <div class="success-msg" id="forgot-success"></div>
             </div>
 
             <!-- REGISTER -->
@@ -113,29 +120,39 @@
                 <button class="btn btn-primary" id="register-btn" onclick="handleRegister()">Create Account</button>
                 <div class="success-msg" id="reg-success">✅ Account created! You can now sign in below.</div>
             </div>
+
+            <!-- RESET PASSWORD (from recovery email link) -->
+            <div id="panel-reset" class="form-panel">
+                <div class="form-group">
+                    <label class="form-label">New Password</label>
+                    <input type="password" id="reset-password" class="form-control" placeholder="Min. 8 characters">
+                    <span class="field-error" id="reset-pass-err"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Confirm New Password</label>
+                    <input type="password" id="reset-password2" class="form-control" placeholder="Repeat new password">
+                    <span class="field-error" id="reset-pass2-err"></span>
+                </div>
+                <div class="general-error" id="reset-err"></div>
+                <button class="btn btn-primary" id="reset-btn" onclick="handleResetPassword()">Set New Password</button>
+                <div class="success-msg" id="reset-success"></div>
+            </div>
         </div>
         <p style="margin-top:1.5rem;font-size:.8rem;color:var(--gray-400);text-align:center;">AMK Advisory Limited · Dhaka, Bangladesh</p>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 
 <script>
-const SUPABASE_URL      = 'https://pdmcykghinfxrpdqocoj.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBkbWN5a2doaW5meHJwZHFvY29qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5NDkwMDMsImV4cCI6MjA4ODUyNTAwM30.9fbjjWj7r8hjiqhyp2Yf3j86KBlJIo9idysSIRqMWxE';
-
-let db;
-(function initDB() {
-    const lib = window.supabase;
-    if (!lib || typeof lib.createClient !== 'function') {
-        document.getElementById('reg-err').textContent = 'Failed to load Supabase library. Check your internet connection and refresh.';
-        document.getElementById('reg-err').style.display = 'block';
-        document.getElementById('login-err').textContent = 'Failed to load Supabase library. Refresh the page.';
-        document.getElementById('login-err').style.display = 'block';
-        return;
-    }
-    db = lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-})();
+// db comes from config.js (single source for Supabase credentials).
+if (!db) {
+    document.getElementById('reg-err').textContent = 'Failed to load Supabase library. Check your internet connection and refresh.';
+    document.getElementById('reg-err').style.display = 'block';
+    document.getElementById('login-err').textContent = 'Failed to load Supabase library. Refresh the page.';
+    document.getElementById('login-err').style.display = 'block';
+}
 
 function showOverlay()  { document.getElementById('loading-overlay').style.display = 'flex'; }
 function hideOverlay()  { document.getElementById('loading-overlay').style.display = 'none'; }
@@ -148,7 +165,8 @@ function showErr(id, msg) {
 }
 function clearErrors() {
     ['login-email-err','login-pass-err','login-err',
-     'reg-name-err','reg-email-err','reg-pass-err','reg-err'].forEach(id => {
+     'reg-name-err','reg-email-err','reg-pass-err','reg-err',
+     'reset-pass-err','reset-pass2-err','reset-err'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.textContent = ''; el.style.display = 'none'; }
     });
@@ -157,6 +175,9 @@ function clearErrors() {
 function switchTab(tab) {
     clearErrors();
     document.getElementById('reg-success').style.display = 'none';
+    document.getElementById('forgot-success').style.display = 'none';
+    document.getElementById('panel-reset').classList.remove('active');
+    document.querySelector('.tab-switcher').style.display = '';
     document.querySelectorAll('.tab-btn').forEach((b, i) => {
         b.classList.toggle('active', (tab==='login'&&i===0)||(tab==='register'&&i===1));
     });
@@ -184,12 +205,9 @@ async function handleLogin() {
         // Sync full_name from auth metadata into profiles table
         // This ensures admin dashboard always shows the correct display name
         const metaName = data.user?.user_metadata?.full_name;
-        if (metaName) {
-            await db.from('profiles').upsert(
-                { id: data.user.id, full_name: metaName },
-                { onConflict: 'id' }
-            );
-        }
+        const patch = { id: data.user.id, email: data.user.email };
+        if (metaName) patch.full_name = metaName;
+        await db.from('profiles').upsert(patch, { onConflict: 'id' });
 
         window.location.href = 'dashboard.html';
     } catch (err) {
@@ -239,9 +257,103 @@ async function handleRegister() {
     }
 }
 
+// ── FORGOT PASSWORD ──────────────────────────────────────────
+async function handleForgotPassword() {
+    clearErrors();
+    document.getElementById('forgot-success').style.display = 'none';
+    if (!db) { showErr('login-err', 'Database not initialised. Refresh the page.'); return; }
+
+    const email = document.getElementById('login-email').value.trim();
+    if (!email) {
+        showErr('login-email-err', 'Enter your email address above, then click Forgot password.');
+        document.getElementById('login-email').focus();
+        return;
+    }
+
+    const btn = document.getElementById('forgot-btn');
+    btn.disabled = true; btn.textContent = 'Sending...';
+    try {
+        // Recovery link returns to this page; the reset panel below
+        // picks it up. This URL must be allow-listed in Supabase:
+        // Authentication → URL Configuration → Redirect URLs.
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        const ok = document.getElementById('forgot-success');
+        ok.textContent = '✅ If an account exists for ' + email + ', a password reset link has been sent. Check your inbox (and spam folder).';
+        ok.style.display = 'block';
+    } catch (err) {
+        showErr('login-err', err.message || 'Could not send reset email.');
+    } finally {
+        btn.disabled = false; btn.textContent = 'Forgot password?';
+    }
+}
+
+// ── RESET PASSWORD (recovery link landing) ───────────────────
+let isPasswordRecovery = false;
+
+function showResetPanel() {
+    isPasswordRecovery = true;
+    document.querySelector('.tab-switcher').style.display = 'none';
+    document.getElementById('panel-login').classList.remove('active');
+    document.getElementById('panel-register').classList.remove('active');
+    document.getElementById('panel-reset').classList.add('active');
+    document.querySelector('.auth-card-title').textContent = 'Reset Password';
+    document.querySelector('.auth-card-sub').textContent = 'Choose a new password for your account';
+    document.getElementById('reset-password').focus();
+}
+
+async function handleResetPassword() {
+    clearErrors();
+    if (!db) { showErr('reset-err', 'Database not initialised. Refresh the page.'); return; }
+
+    const password  = document.getElementById('reset-password').value;
+    const password2 = document.getElementById('reset-password2').value;
+    const btn = document.getElementById('reset-btn');
+
+    if (password.length < 8) { showErr('reset-pass-err', 'Password must be at least 8 characters.'); return; }
+    if (password !== password2) { showErr('reset-pass2-err', 'Passwords do not match.'); return; }
+
+    btn.disabled = true; btn.textContent = 'Saving...'; showOverlay();
+    try {
+        const { error } = await db.auth.updateUser({ password });
+        if (error) throw error;
+        // Sign the recovery session out so the user signs in fresh
+        // with the new password.
+        await db.auth.signOut();
+        hideOverlay();
+        const ok = document.getElementById('reset-success');
+        ok.textContent = '✅ Password updated! Redirecting to sign in...';
+        ok.style.display = 'block';
+        setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+    } catch (err) {
+        hideOverlay();
+        showErr('reset-err', err.message || 'Could not update password. The reset link may have expired — request a new one.');
+        btn.disabled = false; btn.textContent = 'Set New Password';
+    }
+}
+
+// Detect arrival from a recovery email link. Supabase puts
+// type=recovery in the URL hash (or fires PASSWORD_RECOVERY);
+// an expired/invalid link comes back with error params instead.
+(function checkRecoveryLink() {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    if (hash.get('error')) {
+        const desc = hash.get('error_description') || 'Password reset link is invalid or has expired.';
+        showErr('login-err', desc.replace(/\+/g, ' ') + ' Please request a new one.');
+        return;
+    }
+    if (hash.get('type') === 'recovery') showResetPanel();
+    if (db) {
+        db.auth.onAuthStateChange((event) => {
+            if (event === 'PASSWORD_RECOVERY') showResetPanel();
+        });
+    }
+})();
+
 // ── REDIRECT IF ALREADY LOGGED IN ────────────────────────────
 window.addEventListener('load', async function() {
-    if (!db) return;
+    if (!db || isPasswordRecovery) return;
     try {
         const { data: { session } } = await db.auth.getSession();
         if (session) window.location.href = 'dashboard.html';
@@ -251,7 +363,8 @@ window.addEventListener('load', async function() {
 // ── ENTER KEY SUPPORT ────────────────────────────────────────
 document.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
-    if (document.getElementById('panel-login').classList.contains('active')) handleLogin();
+    if (document.getElementById('panel-reset').classList.contains('active')) handleResetPassword();
+    else if (document.getElementById('panel-login').classList.contains('active')) handleLogin();
     else handleRegister();
 });
 </script>

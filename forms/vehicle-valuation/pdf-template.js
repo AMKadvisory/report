@@ -29,7 +29,7 @@ const VehicleValuationPDF = {
         };
 
         // Initialise document — returns starting y (MT)
-        let y = await E.init(null, null);
+        let y = await E.init(); // AMK header/footer from img/
         const { doc, PW, ML, CW, CONTENT_BOTTOM } = E;
 
         // Helper to render section heading with underline 

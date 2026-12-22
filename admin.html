@@ -96,6 +96,23 @@
         <div id="table-vehicle"><div class="empty-table"><div class="loading-spinner"></div></div></div>
     </div>
 
+    <!-- CBPLC Vehicle Valuation Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🚗 CBPLC Vehicle Valuation
+                <span class="table-section-count" id="count-cbplc">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('cbplc','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('cbplc','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('cbplc','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('cbplc','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-cbplc"><div class="empty-table"><div class="loading-spinner"></div></div></div>
+    </div>
+
     <!-- EBL SME Property Valuation Section -->
     <div class="submissions-table-wrapper">
         <div class="table-section-header">
@@ -130,6 +147,57 @@
         <div id="table-ebl"><div class="empty-table"><div class="loading-spinner"></div></div></div>
     </div>
 
+    <!-- EBL HL Flat Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🏢 EBL HL Flat
+                <span class="table-section-count" id="count-ebl-flat">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('ebl-flat','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ebl-flat','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ebl-flat','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ebl-flat','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-ebl-flat"><div class="empty-table"><div class="loading-spinner"></div></div></div>
+    </div>
+
+    <!-- UCB HL Flat Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🏢 UCB HL Flat
+                <span class="table-section-count" id="count-ucb-flat">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('ucb-flat','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ucb-flat','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ucb-flat','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('ucb-flat','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-ucb-flat"><div class="empty-table"><div class="loading-spinner"></div></div></div>
+    </div>
+
+    <!-- LBFL Flat Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🏢 LBFL Flat (LankaBangla)
+                <span class="table-section-count" id="count-lbfl">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('lbfl','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-lbfl"><div class="empty-table"><div class="loading-spinner"></div></div></div>
+    </div>
+
 </div>
 
 <div id="toast-container"></div>
@@ -144,16 +212,30 @@
 <script src="forms/vehicle-valuation/pdf-template.js"></script>
 <script src="forms/property-valuation/pdf-template.js"></script>
 <script src="forms/ebl-land-building/pdf-template.js"></script>
+<script src="forms/cbl-vehicle-valuation/pdf-template.js"></script>
+<script src="forms/ebl-flat/pdf-template.js"></script>
+<script src="forms/ucb-flat/pdf-template.js"></script>
+<script src="forms/lbfl-flat/pdf-template.js"></script>
 
 <script>
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 const Admin = {
     allData: [],
-    sectionFilters: { vehicle: 'all', property: 'all', ebl: 'all' },
+    sectionFilters: { vehicle: 'all', cbplc: 'all', property: 'all', ebl: 'all', 'ebl-flat': 'all', 'ucb-flat': 'all', lbfl: 'all' },
     searchQuery: '',
 
     getFormType(sub) {
-        const fd = sub.form_data || {};
+        const fd = sub.form_data || sub;
         const type = fd._formType || sub.form_type || 'vehicle-valuation';
+        if (type === 'cbplc-vehicle-valuation') return 'cbplc';
+        if (type === 'ebl-flat') return 'ebl-flat';
+        if (type === 'ucb-flat') return 'ucb-flat';
+        if (type === 'lbfl-flat') return 'lbfl';
         if (type === 'ebl-land-building') return 'ebl';
         if (type === 'property-valuation') return 'property';
         return 'vehicle';
@@ -171,9 +253,11 @@ const Admin = {
 
     async loadStats() {
         try {
-            const { data } = await db.from('submissions').select('status');
-            const counts = { total: data.length, draft: 0, submitted: 0, reviewed: 0 };
-            data.forEach(s => { if (counts[s.status] !== undefined) counts[s.status]++; });
+            const { data, error } = await db.from('submissions').select('status');
+            if (error) throw error;
+            const rows = data || [];
+            const counts = { total: rows.length, draft: 0, submitted: 0, reviewed: 0 };
+            rows.forEach(s => { if (counts[s.status] !== undefined) counts[s.status]++; });
             document.getElementById('stat-total').textContent     = counts.total;
             document.getElementById('stat-submitted').textContent = counts.submitted;
             document.getElementById('stat-reviewed').textContent  = counts.reviewed;
@@ -182,25 +266,41 @@ const Admin = {
     },
 
     async loadAllSubmissions() {
-        ['table-vehicle','table-property','table-ebl'].forEach(id => {
+        const TABLE_IDS = ['table-vehicle','table-cbplc','table-property','table-ebl','table-ebl-flat','table-ucb-flat','table-lbfl'];
+        TABLE_IDS.forEach(id => {
             document.getElementById(id).innerHTML = '<div class="empty-table"><div class="loading-spinner"></div></div>';
         });
         try {
-            const { data, error } = await db.from('submissions').select('*').order('updated_at', { ascending: false });
+            // Display fields only — full form_data (with photos) is fetched
+            // on demand in downloadReport.
+            const cols = [
+                'id', 'user_id', 'status', 'updated_at', 'form_type',
+                '_formType:form_data->>_formType',
+                'letter_ref:form_data->>letter_ref',
+                'ac_title:form_data->>ac_title',
+                'property_location:form_data->>property_location',
+                'property_address:form_data->>property_address',
+                'valuation_ref_no:form_data->>valuation_ref_no',
+                'reference_no:form_data->>reference_no',
+                'reference_account_name:form_data->>reference_account_name',
+                'file_reference_number:form_data->>file_reference_number',
+                'referred_by:form_data->>referred_by'
+            ].join(', ');
+            const { data, error } = await db.from('submissions').select(cols).order('updated_at', { ascending: false });
             if (error) throw error;
 
             const userIds = [...new Set(data.map(s => s.user_id).filter(Boolean))];
             let profileMap = {};
             if (userIds.length > 0) {
-                const { data: profiles } = await db.from('profiles').select('*').in('id', userIds);
+                const { data: profiles } = await db.from('profiles').select('id, full_name, email').in('id', userIds);
                 if (profiles) profiles.forEach(p => { profileMap[p.id] = p; });
             }
 
             this.allData = data.map(s => ({ ...s, _profile: profileMap[s.user_id] || null }));
             this.renderAllSections();
         } catch(err) {
-            ['table-vehicle','table-property','table-ebl'].forEach(id => {
-                document.getElementById(id).innerHTML = `<div class="empty-table" style="color:var(--danger);">Error: ${err.message}</div>`;
+            TABLE_IDS.forEach(id => {
+                document.getElementById(id).innerHTML = `<div class="empty-table" style="color:var(--danger);">Error: ${escapeHtml(err.message)}</div>`;
             });
         }
     },
@@ -222,7 +322,7 @@ const Admin = {
         if (!this.searchQuery) return list;
         const q = this.searchQuery;
         return list.filter(sub => {
-            const fd = sub.form_data || {};
+            const fd = sub.form_data || sub;
             const s = [
                 fd.letter_ref, fd.reference_account_name,
                 fd.file_reference_number, fd.reference_no,
@@ -233,18 +333,21 @@ const Admin = {
     },
 
     renderAllSections() {
-        this.renderSection('vehicle');
-        this.renderSection('property');
-        this.renderSection('ebl');
+        ['vehicle', 'cbplc', 'property', 'ebl', 'ebl-flat', 'ucb-flat', 'lbfl']
+            .forEach(section => this.renderSection(section));
     },
 
     renderSection(section) {
-        const grouped = { vehicle: [], property: [], ebl: [] };
+        const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [] };
         this.allData.forEach(sub => { grouped[this.getFormType(sub)].push(sub); });
 
         document.getElementById('count-vehicle').textContent  = grouped.vehicle.length;
+        document.getElementById('count-cbplc').textContent    = grouped.cbplc.length;
         document.getElementById('count-property').textContent = grouped.property.length;
         document.getElementById('count-ebl').textContent      = grouped.ebl.length;
+        document.getElementById('count-ebl-flat').textContent = grouped['ebl-flat'].length;
+        document.getElementById('count-ucb-flat').textContent = grouped['ucb-flat'].length;
+        document.getElementById('count-lbfl').textContent     = grouped.lbfl.length;
 
         const statusFilter = this.sectionFilters[section];
         let list = grouped[section];
@@ -257,12 +360,19 @@ const Admin = {
             return;
         }
 
-        const isVehicle = section === 'vehicle';
-        const isEBL     = section === 'ebl';
-        const formUrl   = isEBL ? 'ebl-land-building-form.html' : isVehicle ? 'form.html' : 'property-form.html';
+        const isVehicle = section === 'vehicle' || section === 'cbplc';
+        const formUrl   = {
+            vehicle:    'form.html',
+            cbplc:      'cbplc-vehicle.html',
+            property:   'property-form.html',
+            ebl:        'ebl-land-building-form.html',
+            'ebl-flat': 'ebl-flat-form.html',
+            'ucb-flat': 'ucb-flat-form.html',
+            lbfl:       'lbfl-flat-form.html'
+        }[section] || 'form.html';
 
         const rows = list.map(sub => {
-            const fd     = sub.form_data || {};
+            const fd     = sub.form_data || sub;
             const name   = sub._profile?.full_name || sub._profile?.email || 'Unknown';
             const email  = sub._profile?.email || '—';
             const date   = new Date(sub.updated_at).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
@@ -270,12 +380,17 @@ const Admin = {
             const sl     = sub.status.charAt(0).toUpperCase() + sub.status.slice(1);
 
             let fileRef, refNo, accountName;
-            if (isVehicle) {
+            if (section === 'cbplc') {
+                fileRef     = fd.letter_ref || '—';
+                refNo       = fd.letter_ref || '—';
+                accountName = fd.ac_title || '—';
+            } else if (isVehicle) {
                 fileRef     = fd.file_reference_number || fd.letter_ref || '—';
                 refNo       = fd.letter_ref || '—';
                 accountName = fd.reference_account_name || fd.referred_by || '—';
             } else {
-                fileRef     = fd.property_location || fd.valuation_ref_no || (isEBL ? 'EBL Land & Building' : 'Property Report');
+                const fallback = { ebl: 'EBL Land & Building', 'ebl-flat': 'EBL HL Flat', 'ucb-flat': 'UCB HL Flat', lbfl: 'LBFL Flat' }[section] || 'Property Report';
+                fileRef     = fd.property_location || fd.valuation_ref_no || fallback;
                 refNo       = fd.reference_no || fd.valuation_ref_no || '—';
                 accountName = fd.reference_account_name || '—';
             }
@@ -289,14 +404,14 @@ const Admin = {
                     <div class="user-cell">
                         <div class="user-avatar">${(name||'?')[0].toUpperCase()}</div>
                         <div>
-                            <div class="user-name">${name}</div>
-                            <div class="user-email">${email}</div>
+                            <div class="user-name">${escapeHtml(name)}</div>
+                            <div class="user-email">${escapeHtml(email)}</div>
                         </div>
                     </div>
                 </td>
-                <td style="font-weight:500;">${fileRef}</td>
-                <td>${refNo}</td>
-                <td>${accountName}</td>
+                <td style="font-weight:500;">${escapeHtml(fileRef)}</td>
+                <td>${escapeHtml(refNo)}</td>
+                <td>${escapeHtml(accountName)}</td>
                 <td><span class="status-badge ${sc}">${sl}</span></td>
                 <td>${date}</td>
                 <td>
@@ -311,7 +426,7 @@ const Admin = {
 
         const colLabel = isVehicle ? 'File Ref.' : 'Report';
         const col2     = isVehicle ? 'Letter Ref.' : 'Reference No.';
-        const col3     = isVehicle ? 'Referred By' : 'Account Name';
+        const col3     = section === 'cbplc' ? 'A/C Title' : isVehicle ? 'Referred By' : 'Account Name';
 
         container.innerHTML = `
             <table class="submissions-table">
@@ -333,8 +448,13 @@ const Admin = {
     async markReviewed(id, btn) {
         btn.disabled = true; btn.textContent = '...';
         try {
-            const { error } = await db.from('submissions').update({ status: 'reviewed' }).eq('id', id);
+            const { error } = await db.from('submissions')
+                .update({ status: 'reviewed', updated_at: new Date().toISOString() }).eq('id', id);
             if (error) throw error;
+            try {
+                sessionStorage.removeItem('amk_submissions_cache');
+                sessionStorage.removeItem('amk_submissions_cache_v2');
+            } catch (e) { /* ignore */ }
             UI.showToast('Marked as reviewed', 'success');
             await this.loadStats();
             await this.loadAllSubmissions();
@@ -352,13 +472,16 @@ const Admin = {
                 const { data } = await db.from('submissions').select('*').eq('id', submissionId).single();
                 formData = data?.form_data;
             }
-            if (section === 'property') {
-                await PDFEngine.generate(formData, PropertyValuationPDF);
-            } else if (section === 'ebl') {
-                await PDFEngine.generate(formData, EBLLandBuildingPDF);
-            } else {
-                await PDFEngine.generate(formData, VehicleValuationPDF);
-            }
+            const templates = {
+                vehicle:    VehicleValuationPDF,
+                cbplc:      CBLVehicleValuationPDF,
+                property:   PropertyValuationPDF,
+                ebl:        EBLLandBuildingPDF,
+                'ebl-flat': EBLFlatPDF,
+                'ucb-flat': UCBFlatPDF,
+                lbfl:       LBFLFlatPDF
+            };
+            await PDFEngine.generate(formData, templates[section] || VehicleValuationPDF);
         } catch(err) { UI.showToast('PDF failed: ' + err.message, 'error'); }
     }
 };
