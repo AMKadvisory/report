@@ -284,7 +284,9 @@ const Admin = {
                 'reference_no:form_data->>reference_no',
                 'reference_account_name:form_data->>reference_account_name',
                 'file_reference_number:form_data->>file_reference_number',
-                'referred_by:form_data->>referred_by'
+                'referred_by:form_data->>referred_by',
+    'amk_ref:form_data->>amk_ref',
+    'flat_address:form_data->>flat_address'
             ].join(', ');
             const { data, error } = await db.from('submissions').select(cols).order('updated_at', { ascending: false });
             if (error) throw error;
@@ -390,8 +392,8 @@ const Admin = {
                 accountName = fd.reference_account_name || fd.referred_by || '—';
             } else {
                 const fallback = { ebl: 'EBL Land & Building', 'ebl-flat': 'EBL HL Flat', 'ucb-flat': 'UCB HL Flat', lbfl: 'LBFL Flat' }[section] || 'Property Report';
-                fileRef     = fd.property_location || fd.valuation_ref_no || fallback;
-                refNo       = fd.reference_no || fd.valuation_ref_no || '—';
+                fileRef     = fd.flat_address || fd.property_address || fd.property_location || fd.valuation_ref_no || fallback;
+                refNo       = fd.amk_ref || fd.letter_ref || fd.reference_no || fd.valuation_ref_no || '—';
                 accountName = fd.reference_account_name || '—';
             }
 

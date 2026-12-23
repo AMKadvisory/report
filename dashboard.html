@@ -272,7 +272,9 @@ const SUBMISSION_COLS = [
     'reference_no:form_data->>reference_no',
     'reference_account_name:form_data->>reference_account_name',
     'file_reference_number:form_data->>file_reference_number',
-    'referred_by:form_data->>referred_by'
+    'referred_by:form_data->>referred_by',
+    'amk_ref:form_data->>amk_ref',
+    'flat_address:form_data->>flat_address'
 ].join(', ');
 const CACHE_KEY       = 'amk_submissions_cache_v2';
 const CACHE_TTL_MS    = 5 * 60 * 1000; // 5 minutes
@@ -424,8 +426,8 @@ function renderTable(section, list, statusFilter) {
             refNo       = fd.reference_no || fd.valuation_ref_no || '—';
             accountName = fd.reference_account_name || '—';
         } else if (isUCBFlat) {
-            fileRef     = fd.property_location || fd.valuation_ref_no || 'UCB Flat';
-            refNo       = fd.reference_no || fd.valuation_ref_no || '—';
+            fileRef     = fd.flat_address || fd.property_location || fd.valuation_ref_no || 'UCB Flat';
+            refNo       = fd.amk_ref || fd.reference_no || fd.valuation_ref_no || '—';
             accountName = fd.reference_account_name || '—';
         } else if (isLBFL) {
             fileRef     = fd.property_address || 'LBFL Flat';

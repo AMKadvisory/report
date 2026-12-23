@@ -1240,7 +1240,7 @@ const EBLLandBuildingPDF = {
         }
 
         // Save (was E.save())
-        const filename = 'EBL_LandBuilding_' + (v('reference_account_name') || v('letter_ref') || 'Report') + '.pdf';
+        const filename = 'EBL_LandBuilding_' + String(v('reference_account_name') || v('letter_ref') || 'Report').replace(/[\\/:*?"<>|]/g,'-') + '.pdf';
         if (mode === 'preview') {
             return doc.output('bloburl');
         } else {

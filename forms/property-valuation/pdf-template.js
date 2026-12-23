@@ -635,7 +635,7 @@ const PropertyValuationPDF = {
         }
 
        // Save or Preview PDF
-        const filename = 'PropertyValuation_'+(v('reference_no')||v('valuation_ref_no')||'Report')+'.pdf';
+        const filename = 'PropertyValuation_'+String(v('reference_no')||v('valuation_ref_no')||'Report').replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
         if (mode === 'preview') return E.doc.output('bloburl');
         else E.save(filename);
     }

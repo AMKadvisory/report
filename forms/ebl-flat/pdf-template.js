@@ -1205,7 +1205,7 @@ const EBLFlatPDF = {
         }
 
         // Save or preview
-        const filename = 'EBL_Flat_' + (v('reference_account_name') || v('letter_ref') || 'Report') + '.pdf';
+        const filename = 'EBL_Flat_' + String(v('reference_account_name') || v('letter_ref') || 'Report').replace(/[\\/:*?"<>|]/g,'-') + '.pdf';
         if (mode === 'preview') {
             return doc.output('bloburl');
         } else {
