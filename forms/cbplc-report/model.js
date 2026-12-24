@@ -306,7 +306,7 @@ const CBPLCModel = (() => {
                 rows.push([{ t: 'Total Area' + (sch.title ? ' (' + schedLabel(sch._i) + ')' : ''), bold: true },
                     { t: fmt2(c.landRows.reduce((s, r) => s + r.area, 0)), bold: true }, '',
                     { t: fmt(c.pmv), bold: true }, { t: fmt(c.fsv), bold: true }]);
-            c.mouzaRows.forEach(r => rows.push(['Mouza Value' + (r.desc ? ' (' + r.desc + ')' : ''),
+            c.mouzaRows.forEach(r => rows.push(['Mouza Value' + (r.desc && !/mouza value/i.test(r.desc) ? ' (' + r.desc + ')' : ''),
                 fmt2(r.area), fmt(r.rate), fmt(r.value), '']));
             return { t: 'table', size: 10, cols: [52, 30, 32, 28, 23.55],
                 header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal (BDT)',
@@ -326,8 +326,7 @@ const CBPLCModel = (() => {
                 fmt(c.depE), fmt(c.depF), '']);
             rows.push([{ t: 'Net Value of the Flat', bold: true, span: 5 }, { t: fmt(c.netE), bold: true },
                 { t: fmt(c.netF), bold: true }, { t: fmt(c.fsv), bold: true }]);
-            return { t: 'table', size: 10, cols: [27, 19, 21, 19, 15, 23, 21, 0].map((w, i, a) =>
-                    i === a.length - 1 ? 165.55 - a.slice(0, -1).reduce((s, x) => s + x, 0) : w),
+            return { t: 'table', size: 10, cols: [24, 17, 19, 17, 13, 26, 25, 24.55],
                 header: ['Description', 'Flat Area as per Plan (Sft.)', 'Flat Area as per Physical Inspection (Sft.)',
                          'Present Rate per Sft. (BDT)', 'Work Completion (%)',
                          'Total Present Market Value as per Plan (BDT)',
@@ -401,8 +400,11 @@ const CBPLCModel = (() => {
         const b = [];
         const flat = sch.type === 'flat';
         b.push({ t: 'pagebreak' });
-        b.push(P(schedLabel(sch._i) + (sch.title ? ' (' + sch.title + ')' : ''),
-            { size: 13, bold: true, align: 'center', underline: true, after: 4 }));
+        if (sch._total > 1)
+            b.push(P(schedLabel(sch._i) + (sch.title ? ' (' + sch.title + ')' : ''),
+                { size: 13, bold: true, align: 'center', underline: true, after: 4 }));
+        else if (sch.title)
+            b.push(P(sch.title, { size: 13, bold: true, align: 'center', underline: true, after: 4 }));
         if (flat) {
             b.push(H('Particulars of Proposed Borrower:'));
             b.push(kvBlock(BORROWER_FIELDS, f));
@@ -484,8 +486,8 @@ const CBPLCModel = (() => {
                     'Present Market Value (BDT) — As per Physical Inspection'],
                 subheader: ['', 'a', 'b', 'c', 'd=a*c', 'e=b*c', 'f', 'g=d*f', 'h=e*f'], rows: fvRows });
             b.push(P('*Note: 1. Building value has been considered based on Approved Plan and construction cost as per current market standards.',
-                { italic: true, size: 9, justify: true, after: 1 }));
-            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: 2 }));
+                { italic: true, size: 9, justify: true, before: 3.5, after: 1 }));
+            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
         }
         b.push(...customSectionBlocks(sch, 'before-price'));
         b.push(H('Price Reference:'));
@@ -527,7 +529,7 @@ const CBPLCModel = (() => {
 
     // Full report blocks after the cover page.
     function buildBlocks(fd, totalPages) {
-        const schedules = (fd.schedules || []).map((s, i) => Object.assign({}, s, { _i: i }));
+        const schedules = (fd.schedules || []).map((s, i, a) => Object.assign({}, s, { _i: i, _total: a.length }));
         const computed = schedules.map(s => compute(s));
         const b = [];
         // ── Letter ──
@@ -540,7 +542,7 @@ const CBPLCModel = (() => {
         b.push({ t: 'kv', labelW: 32, rows: [
             ['Subject', subjectOf(fd, schedules)],
             ['Ref. A/C Name', fd.reference_account_name || '']], bold: true, noBorder: true });
-        b.push(P('Dear Sir,', { after: 2 }));
+        b.push(P('Dear Sir,', { before: 4, after: 2 }));
         b.push(P(fd.greeting || 'Greetings from AMK Advisory Limited and Thank You very much for referring us!',
             { after: 2 }));
         b.push(P('Pursuant to your communication through ' + (fd.comm_medium || 'email') +
@@ -550,15 +552,17 @@ const CBPLCModel = (() => {
         if (fd.letter_custom_before)
             b.push(P(fd.letter_custom_before, { justify: true, after: 3 }));
         schedules.forEach((sch, i) => {
-            if (schedules.length > 1 || sch.title)
+            if (schedules.length > 1)
                 b.push(P(schedLabel(i) + (sch.title ? ' (' + sch.title + ')' : '') + ':',
-                    { bold: true, after: 1.5 }));
+                    { bold: true, before: 2, after: 2.5 }));
+            else if (sch.title)
+                b.push(P(sch.title + ':', { bold: true, before: 2, after: 2.5 }));
             b.push(valuationTable(sch, computed[i]));
             const f = sch.fields || {};
             if (sch.type === 'flat' && f.depreciation_note)
-                b.push(P('*Note: ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: 2 }));
+                b.push(P('*Note: ' + f.depreciation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
             if (f.valuation_note)
-                b.push(P(f.valuation_note, { italic: true, size: 9, justify: true, after: 2 }));
+                b.push(P(f.valuation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
         });
         if (schedules.length > 1) {
             const totalPmv = computed.reduce((s, c) => s + c.pmv, 0);
@@ -573,7 +577,7 @@ const CBPLCModel = (() => {
         if (fd.letter_custom_after)
             b.push(P(fd.letter_custom_after, { justify: true, after: 3 }));
         b.push(P('The report has been prepared based on our physical inspection, verification, necessary documents as provided by concern office/individual, local market analysis and assessment to the best of our knowledge.',
-            { justify: true, after: 2 }));
+            { justify: true, before: 3, after: 2 }));
         b.push(P('Detail Report and necessary attachments are enclosed herewith for your record and perusal.',
             { justify: true, after: 2 }));
         b.push(P('For any query, please feel free to contact us.', { after: 2 }));

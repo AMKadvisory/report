@@ -97,7 +97,7 @@ const CBPLCPDF = {
                 if (blk.header) drawRow(blk.header, true, false);
                 if (blk.subheader) drawRow(blk.subheader, false, true);
                 (blk.rows || []).forEach(r => drawRow(r, false, false));
-                return y + 2.5;
+                return y + 4;
             }
             function kv(y, blk) {
                 const ksz = blk.size || 10;
@@ -115,13 +115,13 @@ const CBPLCPDF = {
                         doc.rect(ML + labelW + colonW, y, valW, rh);
                     }
                     setFont(blk.labelBold ? 'bold' : style, ksz);
-                    lLines.forEach((l, i) => doc.text(l, ML + 1.5, y + 3.9 + i * lineH(ksz)));
+                    lLines.forEach((l, i) => doc.text(l, ML + (blk.noBorder ? 0 : 1.5), y + 3.9 + i * lineH(ksz)));
                     doc.text(':', ML + labelW + 1.5, y + 3.9);
                     setFont(style, ksz);
                     vLines.forEach((l, i) => doc.text(l, ML + labelW + colonW + 1.5, y + 3.9 + i * lineH(ksz)));
                     y += rh;
                 });
-                return y + 2.5;
+                return y + 4.5;
             }
             function images(y, blk) {
                 const list = blk.photos || [];
