@@ -142,7 +142,7 @@ const CBPLCPDF = {
             function signatures(y, blk) {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
                 if (!signs.length) return y;
-                y = ensure(y, 18);
+                y = ensure(y, 12);
                 const colW = CW / Math.max(signs.length, 1);
                 signs.forEach((s, i) => {
                     const x = ML + i * colW;
@@ -185,6 +185,7 @@ const CBPLCPDF = {
             const byLines = (fd.submitted_by_block ||
                 'AMK Advisory Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: service@amkadvisory.com\nwww.amkadvisory.com\nContact: +88 01841-132714').split('\n');
             const toLines = (fd.submitted_to_block || '').split('\n');
+            y = Math.max(y + 32, 185); // balance cover page whitespace
             y = ensure(y, 55);
             const half = CW / 2;
             setFont('bold', 10);

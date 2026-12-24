@@ -154,6 +154,7 @@ const CBPLCDocx = (() => {
         const byLines = (fd.submitted_by_block ||
             'AMK Advisory Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: service@amkadvisory.com\nwww.amkadvisory.com\nContact: +88 01841-132714').split('\n');
         const toLines = (fd.submitted_to_block || '').split('\n');
+        body += para('', { after: 2 }).repeat(6); // balance cover page whitespace
         body += tableXml({ noBorder: true, size: 10, cols: [82.77, 82.78], rows: [
             [{ t: 'Submitted by:', bold: true, align: 'left' }, { t: 'Submitted to:', bold: true, align: 'left' }],
             [{ t: byLines.join('\n'), align: 'left' }, { t: toLines.join('\n'), align: 'left' }]] });

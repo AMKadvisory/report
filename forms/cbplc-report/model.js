@@ -235,7 +235,7 @@ const CBPLCModel = (() => {
     function chowSectionBlocks(sch, flatChow) {
         const out = [];
         chowBlocksOf(sch, flatChow).forEach(block => {
-            if (block.title) out.push(P(block.title, { size: 11, bold: true, underline: true, after: 1.5 }));
+            if (block.title) out.push(P(block.title, { size: 11, bold: true, underline: true, before: 4, after: 2.5 }));
             out.push(chowTable(sch, block, flatChow));
         });
         return out;
