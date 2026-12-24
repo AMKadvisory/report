@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: jump straight to a report form. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="dashboard"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/amk_sc_dashboard"
+        android:shortcutLongLabel="@string/amk_sc_dashboard">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="amkadvisory://open/dashboard.html"
+            android:targetPackage="com.amkadvisory.portal"
+            android:targetClass="com.amkadvisory.portal.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="bbplc_vehicle"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/amk_sc_bbplc"
+        android:shortcutLongLabel="@string/amk_sc_bbplc_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="amkadvisory://open/form.html"
+            android:targetPackage="com.amkadvisory.portal"
+            android:targetClass="com.amkadvisory.portal.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="cbplc_vehicle"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/amk_sc_cbplc"
+        android:shortcutLongLabel="@string/amk_sc_cbplc_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="amkadvisory://open/cbplc-vehicle.html"
+            android:targetPackage="com.amkadvisory.portal"
+            android:targetClass="com.amkadvisory.portal.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="cbplc_report"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/amk_sc_report"
+        android:shortcutLongLabel="@string/amk_sc_report_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="amkadvisory://open/cbplc-report-form.html"
+            android:targetPackage="com.amkadvisory.portal"
+            android:targetClass="com.amkadvisory.portal.MainActivity" />
+    </shortcut>
+</shortcuts>

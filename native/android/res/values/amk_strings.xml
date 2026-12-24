@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amk_sc_dashboard">My Reports</string>
+    <string name="amk_sc_bbplc">BBPLC Vehicle</string>
+    <string name="amk_sc_bbplc_long">New BBPLC vehicle valuation</string>
+    <string name="amk_sc_cbplc">CBPLC Vehicle</string>
+    <string name="amk_sc_cbplc_long">New CBPLC vehicle valuation</string>
+    <string name="amk_sc_report">CBPLC Report</string>
+    <string name="amk_sc_report_long">New CBPLC property report</string>
+</resources>
