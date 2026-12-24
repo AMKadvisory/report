@@ -1,0 +1,202 @@
+# ═══════════════════════════════════════════════════════════
+#  Android app — builds on every push to main
+#   • Web update (forms, PDF templates, JS):  every push.
+#     Phones get it inside the app — no new APK.
+#   • New APK: only when native parts change (package.json,
+#     capacitor.config.json, native/android, assets, this file)
+#     or when you run it by hand with "Build a new APK" ticked.
+#   • Writes app-version.json, which the app reads to update itself.
+#  Needs 4 repository secrets — see APP-BUILD.md.
+# ═══════════════════════════════════════════════════════════
+name: Android app
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - 'app-version.json'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build a new APK too'
+        type: boolean
+        default: true
+      notes:
+        description: 'What is new (shown in the app update message)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide versions and whether a new APK is needed
+        id: v
+        run: |
+          RUN=${{ github.run_number }}
+          SHA=$(git rev-parse --short HEAD)
+          echo "web=w${RUN}-${SHA}" >> "$GITHUB_OUTPUT"
+          echo "code=$((100 + RUN))" >> "$GITHUB_OUTPUT"
+          echo "name=2.${RUN}" >> "$GITHUB_OUTPUT"
+
+          APK=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            APK="${{ inputs.build_apk }}"
+          elif ! grep -q '"webVersion"' app-version.json 2>/dev/null; then
+            APK=true                                   # first build of the new app
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then BEFORE=HEAD~1; fi
+            CHANGED=$(git diff --name-only "$BEFORE" HEAD || true)
+            echo "Changed files:"; echo "$CHANGED"
+            if echo "$CHANGED" | grep -Eq '^(package\.json|capacitor\.config\.json|native/android/|scripts/patch-android\.mjs|assets/|\.github/workflows/android-app\.yml)'; then
+              APK=true
+            fi
+          fi
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "New APK: $APK"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+
+      - name: Build web files (www/)
+        env:
+          WEB_VERSION: ${{ steps.v.outputs.web }}
+        run: node scripts/build-web.mjs
+
+      # ── Web update bundle (every push) ─────────────────────
+      - name: Publish web update
+        id: web
+        run: |
+          V="${{ steps.v.outputs.web }}"
+          (cd www && zip -qr "../web-$V.zip" .)
+          gh release view web-latest >/dev/null 2>&1 || \
+            gh release create web-latest --title "Web updates (used by the app)" \
+              --notes "Automatic web bundles for in-app updates. Do not delete." --prerelease
+          gh release upload web-latest "web-$V.zip" --clobber
+          # keep only the 5 newest bundles
+          gh release view web-latest --json assets -q '.assets[].name' | grep '^web-' | sort -V | head -n -5 | \
+            xargs -r -I{} gh release delete-asset web-latest {} -y
+          echo "url=https://github.com/$REPO/releases/download/web-latest/web-$V.zip" >> "$GITHUB_OUTPUT"
+
+      # ── APK (only when needed) ─────────────────────────────
+      - uses: actions/setup-java@v4
+        if: steps.v.outputs.apk == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Create Android project
+        if: steps.v.outputs.apk == 'true'
+        env:
+          VERSION_CODE: ${{ steps.v.outputs.code }}
+          VERSION_NAME: ${{ steps.v.outputs.name }}
+        run: |
+          rm -rf android
+          npx cap add android
+          npx capacitor-assets generate --android \
+            --iconBackgroundColor '#0d1b2a' --iconBackgroundColorDark '#0d1b2a' \
+            --splashBackgroundColor '#0d1b2a' --splashBackgroundColorDark '#0d1b2a'
+          node scripts/patch-android.mjs
+          npx cap sync android
+
+      - name: Signing key
+        if: steps.v.outputs.apk == 'true'
+        env:
+          KS: ${{ secrets.AMK_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::Secret AMK_KEYSTORE_BASE64 is missing. Add the 4 secrets from APP-BUILD.md (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/amk-release.jks"
+
+      - name: Build signed APK
+        if: steps.v.outputs.apk == 'true'
+        env:
+          AMK_KEYSTORE: ${{ runner.temp }}/amk-release.jks
+          AMK_KEYSTORE_PASSWORD: ${{ secrets.AMK_KEYSTORE_PASSWORD }}
+          AMK_KEY_ALIAS: ${{ secrets.AMK_KEY_ALIAS }}
+          AMK_KEY_PASSWORD: ${{ secrets.AMK_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../AMK-Advisory.apk
+          ls -la ../AMK-Advisory.apk
+
+      - name: Publish APK release
+        id: apk
+        if: steps.v.outputs.apk == 'true'
+        env:
+          NOTES_IN: ${{ inputs.notes }}
+        run: |
+          N="${{ steps.v.outputs.name }}"
+          NOTES="$(printf '%s' "$NOTES_IN" | tr '\n' ' ')"
+          [ -z "$NOTES" ] && NOTES="$(git log -1 --pretty=%s)"
+          gh release create "v$N" AMK-Advisory.apk --title "AMK Advisory $N" --notes "$NOTES" --latest
+          echo "url=https://github.com/$REPO/releases/download/v$N/AMK-Advisory.apk" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
+
+      # ── Tell the apps ──────────────────────────────────────
+      - name: Update app-version.json
+        env:
+          BUILT_APK: ${{ steps.v.outputs.apk }}
+          V_CODE: ${{ steps.v.outputs.code }}
+          V_NAME: ${{ steps.v.outputs.name }}
+          APK_URL: ${{ steps.apk.outputs.url }}
+          APK_NOTES: ${{ steps.apk.outputs.notes }}
+          WEB_V: ${{ steps.v.outputs.web }}
+          WEB_URL: ${{ steps.web.outputs.url }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            let j = {};
+            try { j = JSON.parse(fs.readFileSync("app-version.json", "utf8")); } catch {}
+            const e = process.env;
+            if (e.BUILT_APK === "true") {
+              j.versionCode = parseInt(e.V_CODE, 10);
+              j.versionName = e.V_NAME;
+              j.apkUrl = e.APK_URL;
+              j.minNativeCode = j.versionCode;
+              j.notes = e.APK_NOTES || "";
+            }
+            j.webVersion = e.WEB_V;
+            j.webUrl = e.WEB_URL;
+            j.updatedAt = new Date().toISOString();
+            fs.writeFileSync("app-version.json", JSON.stringify(j, null, 2) + "\n");
+            console.log(j);
+          '
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add app-version.json
+          git commit -m "chore: app-version ${{ steps.v.outputs.web }}" || exit 0
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Keep the APK as a build artifact too
+        if: steps.v.outputs.apk == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMK-Advisory-${{ steps.v.outputs.name }}
+          path: AMK-Advisory.apk
+          retention-days: 30
