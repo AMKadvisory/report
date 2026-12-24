@@ -78,7 +78,7 @@ async function callAI(prompt: string, imageDataUrl?: string): Promise<string> {
       const m = /^data:(image\/\w+);base64,(.*)$/.exec(imageDataUrl);
       if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
     }
-    const models = model ? [model] : ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
+    const models = model ? [model] : ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"];
     let lastErr = "";
     for (const mName of models) {
       const r = await fetch(
@@ -87,6 +87,7 @@ async function callAI(prompt: string, imageDataUrl?: string): Promise<string> {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ contents: [{ parts }] }),
+          signal: AbortSignal.timeout(30000),
         },
       );
       const d = await r.json();
@@ -95,7 +96,7 @@ async function callAI(prompt: string, imageDataUrl?: string): Promise<string> {
       }
       lastErr = `${mName}: ${d?.error?.message || r.status}`;
       console.error("Gemini error", lastErr);
-      if (r.status !== 404 && r.status !== 400) break;
+      if (r.status === 401 || r.status === 403) break; // bad key: no point trying other models
     }
     throw new Error("Gemini API error — " + lastErr);
   }
