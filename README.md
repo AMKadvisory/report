@@ -42,6 +42,7 @@ the project.
 | `ebl-flat-form.html` | EBL HL flat |
 | `ucb-flat-form.html` | UCB HL flat |
 | `lbfl-flat-form.html` | LBFL (LankaBangla Finance PLC.) flat |
+| `cbplc-report-form.html` | CBPLC (City Bank PLC.) multi-schedule report — Land / Flat / Land & Building schedules mixable in one report; PDF preview + DOCX download (`forms/cbplc-report/model.js` + `pdf-template.js` + `docx-template.js`) |
 
 ## Structure
 

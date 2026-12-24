@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBPLC (City Bank) Report - AMK Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body { background: var(--gray-100); }
+        .form-topbar { background:var(--white); border-bottom:1px solid var(--gray-200); padding:0.75rem 2rem; display:flex; align-items:center; justify-content:space-between; position:sticky; top:64px; z-index:50; }
+        .form-layout { display:grid; grid-template-columns:240px 1fr; gap:0; max-width:1400px; margin:0 auto; }
+        .sidebar-fixed { position:sticky; top:113px; height:calc(100vh - 113px); overflow-y:auto; background:var(--white); border-right:1px solid var(--gray-200); padding:1.5rem 0; }
+        .form-main { padding:2rem; min-height:calc(100vh - 113px); }
+        .section-nav-item { display:flex; align-items:center; gap:10px; padding:0.65rem 1.5rem; font-size:0.845rem; color:var(--gray-600); cursor:pointer; transition:all var(--transition); border-left:3px solid transparent; font-family:var(--font-body); }
+        .section-nav-item:hover { background:var(--gray-100); color:var(--navy); }
+        .section-nav-item.active { background:rgba(201,168,76,0.08); color:var(--navy); border-left-color:var(--gold); font-weight:600; }
+        .report-section { display:none; animation:fadeIn 0.2s ease; }
+        .report-section.active { display:block; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);} }
+        .section-card { background:var(--white); border-radius:var(--radius-lg); border:1px solid var(--gray-200); padding:2rem; margin-bottom:1.5rem; }
+        .section-heading { font-family:var(--font-display); font-size:1.5rem; font-weight:700; color:var(--navy); margin-bottom:1.5rem; padding-bottom:0.75rem; border-bottom:2px solid var(--gray-100); }
+        .form-row   { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+        .form-row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:1.25rem; }
+        .form-group { margin-bottom:1rem; }
+        @media(max-width:900px){ .form-layout{grid-template-columns:1fr;} .sidebar-fixed{position:static;height:auto;} .form-row,.form-row-3{grid-template-columns:1fr;} }
+        .save-indicator { font-size:0.8rem; color:var(--gray-400); display:flex; align-items:center; gap:6px; }
+        .save-dot { width:7px; height:7px; border-radius:50%; background:var(--gray-400); }
+        .save-dot.saved  { background:var(--success); }
+        .save-dot.saving { background:var(--gold); animation:pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;}50%{opacity:0.4;} }
+        .nav-section-label { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-400); padding:1rem 1.5rem 0.4rem; }
+        .valuation-highlight { background:linear-gradient(135deg,var(--navy) 0%,var(--navy-mid) 100%); border-radius:var(--radius-md); padding:1.5rem; margin-bottom:1.5rem; }
+        .vh-label { font-size:0.72rem; color:var(--gray-400); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px; }
+        .floor-table-wrapper { overflow-x:auto; margin-bottom:1rem; }
+        .floor-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+        .floor-table th, .floor-table td { border:1px solid var(--gray-200); padding:0.4rem 0.5rem; text-align:center; vertical-align:middle; }
+        .floor-table th { background:var(--navy); color:var(--gold); font-weight:600; }
+        .floor-table td:first-child { text-align:left; font-weight:600; background:var(--gray-100); }
+        .floor-table input { width:100%; border:none; background:transparent; text-align:center; font-family:var(--font-body); font-size:0.82rem; outline:none; padding:2px; }
+        .floor-table input:focus { background:rgba(201,168,76,0.08); border-radius:3px; }
+        .floor-table td:first-child input { text-align:left; }
+        .upload-label { display:inline-flex; align-items:center; gap:8px; padding:0.6rem 1.2rem; background:var(--gray-100); border:2px dashed var(--gray-200); border-radius:var(--radius-sm); cursor:pointer; font-size:0.875rem; color:var(--gray-600); margin-bottom:1rem; }
+        .hint { margin:0.25rem 0 1rem; font-size:0.78rem; color:var(--gray-400); }
+    
+        .sched-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:1rem; }
+        .sched-tab { padding:0.55rem 1rem; border-radius:999px; border:1px solid var(--gray-200);
+            background:var(--white); cursor:pointer; font-size:0.85rem; font-family:var(--font-body); }
+        .sched-tab.active { background:var(--navy); color:var(--gold); border-color:var(--navy); font-weight:600; }
+        .thumb { width:100%; height:110px; object-fit:cover; border-radius:6px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="navbar-brand">AMK <span>Advisory</span></div>
+    <div class="navbar-right">
+        <span class="save-indicator"><span class="save-dot" id="save-dot"></span><span id="save-status">Not saved</span></span>
+        <a href="dashboard.html" class="btn btn-outline btn-sm">Dashboard</a>
+        <button class="btn btn-outline btn-sm" onclick="Auth.logout()">Sign Out</button>
+    </div>
+</nav>
+
+<div class="form-topbar">
+    <div style="display:flex;align-items:center;gap:16px;">
+        <strong style="font-family:var(--font-display);font-size:1.1rem;" id="form-title">CBPLC (City Bank) Report</strong>
+        <span id="status-indicator" class="status-badge" style="display:none;"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="previewPDF()">👁️ Preview PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadDOCX()">⬇️ Download DOCX</button>
+        <button class="btn btn-outline btn-sm" onclick="saveDraft()">Save Draft</button>
+        <button class="btn btn-primary btn-sm" onclick="submitReport()">Submit Report</button>
+    </div>
+</div>
+
+<div class="form-layout">
+    <div class="sidebar-fixed">
+        <div class="nav-section-label">Report</div>
+        <div class="section-nav-item active" onclick="showSection('sec-cover',this)"><span>📋</span> Cover &amp; Letter</div>
+        <div class="section-nav-item" onclick="showSection('sec-schedules',this)"><span>🗂️</span> Schedules</div>
+        <div class="section-nav-item" onclick="showSection('sec-sign',this)"><span>✍️</span> Surveyor &amp; Signatories</div>
+    </div>
+    <div class="form-main">
+
+    <div class="report-section active" id="sec-cover">
+      <div class="section-card">
+        <div class="section-heading">📋 Cover Page</div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Reference Account Name</label>
+            <input type="text" class="form-control" data-field="reference_account_name" placeholder="e.g. Nabil Group"></div>
+          <div class="form-group"><label class="form-label">Reference No.</label>
+            <input type="text" class="form-control" data-field="reference_no" placeholder="N/A"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">W/O Received Date</label>
+            <input type="date" class="form-control" data-field="wo_received_date"></div>
+          <div class="form-group"><label class="form-label">Date of Inspection</label>
+            <input type="date" class="form-control" data-field="inspection_date"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Date of Inspection (text, optional — একাধিক তারিখ হলে)</label>
+            <input type="text" class="form-control" data-field="inspection_date_text" placeholder="July 21, 2026 &amp; July 22, 2026"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Submitted By (fixed block — editable)</label>
+            <textarea class="form-control" data-field="submitted_by_block" rows="6"></textarea></div>
+          <div class="form-group"><label class="form-label">Submitted To</label>
+            <textarea class="form-control" data-field="submitted_to_block" rows="6"></textarea></div>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-heading">✉️ Cover Letter</div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Ref.</label>
+            <input type="text" class="form-control" data-field="letter_ref" placeholder="AMK/CBPLC/2026/2700"></div>
+          <div class="form-group"><label class="form-label">Date</label>
+            <input type="date" class="form-control" data-field="letter_date"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Subject (খালি রাখলে schedule type থেকে auto)</label>
+            <input type="text" class="form-control" data-field="subject" placeholder="Inspection, Survey &amp; Valuation Report on Flat"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Communication Medium</label>
+            <input type="text" class="form-control" data-field="comm_medium" placeholder="email"></div>
+          <div class="form-group"><label class="form-label">Communication Date</label>
+            <input type="date" class="form-control" data-field="comm_date"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Communication By (Person)</label>
+            <input type="text" class="form-control" data-field="comm_person" placeholder="Mr. Partha Pratim Roy"></div>
+          <div class="form-group"><label class="form-label">Greeting Line (optional)</label>
+            <input type="text" class="form-control" data-field="greeting" placeholder="Greetings from AMK Advisory Limited and Thank You very much for referring us!"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Custom Letter Text (summary table-এর আগে, optional)</label>
+            <textarea class="form-control" data-field="letter_custom_before" rows="2"></textarea></div>
+          <div class="form-group"><label class="form-label">Custom Letter Text (summary table-এর পরে, optional)</label>
+            <textarea class="form-control" data-field="letter_custom_after" rows="2"></textarea></div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="aiWriteLetter()">🤖 AI দিয়ে Letter Note লিখো</button>
+        <p class="hint">Letter-এর summary table প্রতিটা schedule-এর valuation থেকে auto তৈরি হবে। একাধিক schedule হলে শেষে Total Value table-ও auto আসবে।</p>
+      </div>
+    </div>
+
+    <div class="report-section" id="sec-schedules">
+      <div class="section-card">
+        <div class="section-heading">🗂️ Schedules</div>
+        <p class="hint">এক রিপোর্টে যত খুশি schedule যোগ করা যাবে — Land, Flat, Land &amp; Building মিশিয়েও। প্রতিটা schedule-এর full detail আর annexure রিপোর্টে পরপর আসবে (Schedule-A, Schedule-B, …)।</p>
+        <div style="border:1px solid var(--gold);border-radius:8px;padding:1rem;margin-bottom:1rem;background:rgba(201,168,76,0.05);">
+          <strong style="color:var(--navy);">🤖 AI Assistant</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:.75rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="aiQA()">🔍 QA Check (ভুল/খালি ঘর)</button>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">📄 Document থেকে Auto-fill (Deed/Khatian ছবি/PDF)
+              <input type="file" accept="image/*,application/pdf" style="display:none;" onchange="aiDocFill(this)"></label>
+            <button type="button" class="btn btn-outline btn-sm" onclick="aiMouza()">🗺️ Mouza Rate খুঁজো</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="aiVoice()">🎤 Voice দিয়ে বলো (বাংলা)</button>
+          </div>
+          <div id="ai-results" style="margin-top:.75rem;font-size:.875rem;"></div>
+        </div>
+        <div class="sched-tabs" id="sched-tabs"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="addSchedule('land')">+ Land Schedule</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="addSchedule('flat')">+ Flat Schedule</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="addSchedule('land-building')">+ Land &amp; Building Schedule</button>
+        </div>
+        <div id="sched-editor"></div>
+      </div>
+    </div>
+
+    <div class="report-section" id="sec-sign">
+      <div class="section-card">
+        <div class="section-heading">👤 Surveyors (Cover)</div>
+        <div id="surveyor-rows"></div>
+      </div>
+      <div class="section-card">
+        <div class="section-heading">✍️ Signatories (Letter)</div>
+        <div id="signatory-rows"></div>
+        <p class="hint">Declaration আর overall valuation-এর standard লেখা PDF/DOCX-এ auto বসবে, পেজ সংখ্যাসহ।</p>
+      </div>
+    </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="ui.js"></script>
+<script src="core/db.js"></script>
+<script src="core/ai.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+<script src="forms/cbplc-report/model.js"></script>
+<script src="forms/cbplc-report/pdf-template.js"></script>
+<script src="forms/cbplc-report/docx-template.js"></script>
+<script>
+let currentUserId = null;
+let currentSubmissionId = null;
+let schedules = [];
+let activeSched = 0;
+let surveyors = [{name:'',desig:'',nid:'',contact:''}];
+let signatories = [{name:'',desig:'',img:''},{name:'',desig:'',img:''}];
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+
+function showSection(id, el) {
+    document.querySelectorAll('.report-section').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelectorAll('.section-nav-item').forEach(n => n.classList.remove('active'));
+    if (el) el.classList.add('active');
+}
+function setSaveStatus(state) {
+    const dot = document.getElementById('save-dot');
+    const text = document.getElementById('save-status');
+    dot.className = 'save-dot' + (state === 'saved' ? ' saved' : state === 'saving' ? ' saving' : '');
+    text.textContent = state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : 'Unsaved changes';
+}
+
+// ── Schedule state ───────────────────────────────────────────
+function blankChow(flatChow) {
+    const cols = flatChow ? ['present','demarcation'] : ['deed','present','demarcation','road'];
+    const rows = {};
+    ['North','South','East','West'].forEach(d => { rows[d] = {}; cols.forEach(c => rows[d][c] = ''); });
+    return { title: '', rows };
+}
+function blankSchedule(type) {
+    const sch = { type, title: '', fields: { fsv_pct: '80' }, rows: {}, photos: {},
+        chowBlocks: [blankChow(false)], chowFlatBlocks: [blankChow(true)],
+        customSections: [], customAnnexures: [] };
+    if (type === 'land') sch.rows = { land: [{desc:'',area:'',rate:''}], mouza: [{desc:'',area:'',rate:''}] };
+    if (type === 'flat') sch.rows = {
+        flat: [{desc:'',plan:'',phys:'',rate:'',work:'100'}], extra: [],
+        flatArea: ['Flat Area except common space','Common Area','Floor Area','Plinth Area','Parking Area']
+            .map(label => ({label, plan:'', phys:''})),
+        setback: ['North','South','East','West','Road (South)','Road (East)'].map(dir => ({dir, plan:'', phys:''})),
+        workFlat: [{floor:''}],
+        buildingWork: ['Structure','Lift','Generator','Stair','Paint','Plaster','Common Area Tiles',
+            'Overhead Water Resirviour','Sewerage Facilities','Main Gate','Cabling','Plumbing']
+            .map(label => ({label, pct:''}))
+    };
+    if (type === 'land-building') sch.rows = {
+        floorArea: ['Plinth','Ground Floor','1st Floor','2nd Floor','3rd Floor','4th Floor','5th Floor','6th Floor','7th Floor','8th Floor','9th Floor']
+            .map(floor => ({floor, plan:'', phys:''})),
+        unitInfo: ['Unit per Floor (Plan)','Unit per Floor (Phy.)','Number of Room','Number of Bathroom',
+            'No of Balcony','No of Drawing Room','No of Dining Room','Drawing Cum Dinning'].map(label => ({label})),
+        setback: ['North','South','East','West','Road (North/South)','Road (East/West)'].map(dir => ({dir, plan:'', phys:''})),
+        workFlat: [{floor:'Ground Fl.'}],
+        floorValue: ['Foundation','Ground Fl.','1st Floor','2nd Floor','3rd Floor','4th Floor','5th Floor','6th Floor','7th Floor','8th Floor','9th Floor']
+            .map(floor => ({floor, plan:'', phys:'', cost:'', work:'100'}))
+    };
+    return sch;
+}
+function addSchedule(type) {
+    schedules.push(blankSchedule(type));
+    activeSched = schedules.length - 1;
+    renderSchedules(); setSaveStatus('unsaved');
+}
+function removeSchedule(i) {
+    if (!confirm('Remove ' + CBPLCModel.schedLabel(i) + '?')) return;
+    schedules.splice(i, 1);
+    activeSched = Math.max(0, Math.min(activeSched, schedules.length - 1));
+    renderSchedules(); setSaveStatus('unsaved');
+}
+function moveSchedule(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= schedules.length) return;
+    [schedules[i], schedules[j]] = [schedules[j], schedules[i]];
+    activeSched = j; renderSchedules(); setSaveStatus('unsaved');
+}
+
+// ── Field / row editors ──────────────────────────────────────
+function fieldHtml(fld, sch) {
+    const val = esc(sch.fields[fld.key] ?? '');
+    const input = fld.type === 'textarea'
+        ? `<textarea class="form-control" rows="2" oninput="setField('${fld.key}',this.value)">${val}</textarea>`
+        : `<input type="text" class="form-control" value="${val}" oninput="setField('${fld.key}',this.value)">`;
+    return `<div class="form-group"><label class="form-label">${esc(fld.label)}</label>${input}</div>`;
+}
+function fieldGroupHtml(title, fields, sch) {
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">${esc(title)}</h3>`;
+    for (let i = 0; i < fields.length; i += 2) {
+        out += '<div class="form-row">' + fieldHtml(fields[i], sch) +
+            (fields[i + 1] ? fieldHtml(fields[i + 1], sch) : '') + '</div>';
+    }
+    return out;
+}
+function rowsTableHtml(title, group, cols, sch, addLabel) {
+    const rows = sch.rows[group] || [];
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">${esc(title)}</h3>
+      <div class="floor-table-wrapper"><table class="floor-table"><thead><tr>` +
+      cols.map(c => `<th>${esc(c.label)}</th>`).join('') + '<th></th></tr></thead><tbody>';
+    rows.forEach((r, ri) => {
+        out += '<tr>' + cols.map(c =>
+            `<td><input type="text" value="${esc(r[c.key] ?? '')}" oninput="setRow('${group}',${ri},'${c.key}',this.value)"></td>`).join('') +
+            `<td><button type="button" class="btn btn-outline btn-sm" onclick="removeRow('${group}',${ri})">✕</button></td></tr>`;
+    });
+    out += `</tbody></table></div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="addRow('${group}')">${esc(addLabel || '+ Add Row')}</button>`;
+    return out;
+}
+function setField(key, value) {
+    schedules[activeSched].fields[key] = value;
+    setSaveStatus('unsaved'); renderCalc();
+}
+function setRow(group, ri, key, value) {
+    schedules[activeSched].rows[group][ri][key] = value;
+    setSaveStatus('unsaved'); renderCalc();
+}
+function addRow(group) {
+    const rows = schedules[activeSched].rows[group];
+    const blank = {};
+    Object.keys(rows[0] || {}).forEach(k => blank[k] = '');
+    rows.push(blank); renderSchedules(); setSaveStatus('unsaved');
+}
+function removeRow(group, ri) {
+    schedules[activeSched].rows[group].splice(ri, 1);
+    renderSchedules(); setSaveStatus('unsaved');
+}
+
+function chowHtml(sch, flatChow) {
+    const key = flatChow ? 'chowFlatBlocks' : 'chowBlocks';
+    if (!Array.isArray(sch[key]) || !sch[key].length) sch[key] = [blankChow(flatChow)];
+    const dirs = ['North','South','East','West'];
+    const cols = flatChow
+        ? [['present','Present Chowhoddi'],['demarcation','Demarcation']]
+        : [['deed', sch.type === 'flat' ? 'Chowhoddi as Per Deed' : 'Chowhoddi in Deed'],
+           ['present','Present Chowhoddi'],['demarcation','Demarcation'],['road','Access Road']];
+    let out = '';
+    sch[key].forEach((block, bi) => {
+        out += `<div class="form-row"><div class="form-group">
+            <label class="form-label">Chowhoddi ${bi + 1} — Title (optional, e.g. As per Deed / As per Physical)</label>
+            <input type="text" class="form-control" value="${esc(block.title || '')}"
+              oninput="schedules[activeSched].${key}[${bi}].title=this.value;setSaveStatus('unsaved')">
+          </div></div>
+          <div class="floor-table-wrapper"><table class="floor-table"><thead><tr><th>Direction</th>` +
+            cols.map(c => `<th>${esc(c[1])}</th>`).join('') + '</tr></thead><tbody>';
+        dirs.forEach(d => {
+            out += `<tr><td>${d}</td>` + cols.map(c =>
+                `<td><input type="text" value="${esc((block.rows[d] || {})[c[0]] ?? '')}"
+                   oninput="schedules[activeSched].${key}[${bi}].rows['${d}']['${c[0]}']=this.value;setSaveStatus('unsaved')"></td>`).join('') + '</tr>';
+        });
+        out += `</tbody></table></div>
+          <button type="button" class="btn btn-outline btn-sm" style="margin-bottom:1rem;"
+            onclick="schedules[activeSched].${key}.splice(${bi},1);renderSchedules();setSaveStatus('unsaved')">✕ Remove Chowhoddi ${bi + 1}</button>`;
+    });
+    out += `<div><button type="button" class="btn btn-outline btn-sm"
+        onclick="schedules[activeSched].${key}.push(blankChow(${flatChow}));renderSchedules();setSaveStatus('unsaved')">
+        + Add Another Chowhoddi</button></div>`;
+    return out;
+}
+
+// ── Custom sections / annexures ──────────────────────────────
+function customSectionsHtml(sch) {
+    sch.customSections = sch.customSections || [];
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Custom Sections</h3>
+      <p class="hint">Format-এর বাইরে কিছু লাগলে এখানে নিজের section যোগ করো — heading দিয়ে key-value, table বা paragraph, যেখানে বসাতে চাও সেখানে।</p>`;
+    sch.customSections.forEach((cs, i) => {
+        out += `<div style="border:1px solid var(--gray-200);border-radius:8px;padding:1rem;margin-bottom:1rem;">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Heading</label>
+              <input type="text" class="form-control" value="${esc(cs.heading || '')}"
+                oninput="schedules[activeSched].customSections[${i}].heading=this.value;setSaveStatus('unsaved')"></div>
+            <div class="form-group"><label class="form-label">Type</label>
+              <select class="form-control" onchange="setCustomKind(${i},this.value)">
+                <option value="kv" ${cs.kind === 'kv' ? 'selected' : ''}>Key-Value Rows</option>
+                <option value="table" ${cs.kind === 'table' ? 'selected' : ''}>Table</option>
+                <option value="para" ${cs.kind === 'para' ? 'selected' : ''}>Paragraph</option>
+              </select></div>
+          </div>
+          <div class="form-row"><div class="form-group"><label class="form-label">Placement</label>
+            <select class="form-control" onchange="schedules[activeSched].customSections[${i}].placement=this.value;setSaveStatus('unsaved')">
+              ${[['after-schedule','Schedule of Property-এর পরে'],['after-features','Other Features-এর পরে'],
+                 ['before-price','Price Reference-এর আগে'],['after-observation','Observation-এর পরে']]
+                .map(o => `<option value="${o[0]}" ${(cs.placement || 'before-price') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
+            </select></div></div>`;
+        if (cs.kind === 'kv') {
+            cs.rows = cs.rows || [{label:'',value:''}];
+            out += cs.rows.map((r, ri) => `<div class="form-row">
+                <div class="form-group"><label class="form-label">Label</label>
+                  <input type="text" class="form-control" value="${esc(r.label || '')}"
+                    oninput="schedules[activeSched].customSections[${i}].rows[${ri}].label=this.value;setSaveStatus('unsaved')"></div>
+                <div class="form-group"><label class="form-label">Value</label>
+                  <input type="text" class="form-control" value="${esc(r.value || '')}"
+                    oninput="schedules[activeSched].customSections[${i}].rows[${ri}].value=this.value;setSaveStatus('unsaved')"></div>
+              </div>`).join('') +
+              `<button type="button" class="btn btn-outline btn-sm"
+                 onclick="schedules[activeSched].customSections[${i}].rows.push({label:'',value:''});renderSchedules()">+ Add Row</button> `;
+        } else if (cs.kind === 'table') {
+            cs.columns = cs.columns || ['Column 1','Column 2'];
+            cs.rows = cs.rows || [{cells: cs.columns.map(() => '')}];
+            out += `<div class="form-row"><div class="form-group"><label class="form-label">Column Headings (comma দিয়ে আলাদা করো)</label>
+                <input type="text" class="form-control" value="${esc(cs.columns.join(', '))}"
+                  onchange="schedules[activeSched].customSections[${i}].columns=this.value.split(',').map(x=>x.trim()).filter(Boolean);renderSchedules();setSaveStatus('unsaved')"></div></div>
+              <div class="floor-table-wrapper"><table class="floor-table"><thead><tr>` +
+              cs.columns.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
+              cs.rows.map((r, ri) => '<tr>' + cs.columns.map((_, ci) =>
+                `<td><input type="text" value="${esc((r.cells || [])[ci] ?? '')}"
+                   oninput="schedules[activeSched].customSections[${i}].rows[${ri}].cells[${ci}]=this.value;setSaveStatus('unsaved')"></td>`).join('') + '</tr>').join('') +
+              `</tbody></table></div>
+              <button type="button" class="btn btn-outline btn-sm"
+                onclick="schedules[activeSched].customSections[${i}].rows.push({cells:schedules[activeSched].customSections[${i}].columns.map(()=> '')});renderSchedules()">+ Add Row</button> `;
+        } else {
+            out += `<div class="form-row"><div class="form-group"><label class="form-label">Paragraph</label>
+              <textarea class="form-control" rows="3"
+                oninput="schedules[activeSched].customSections[${i}].text=this.value;setSaveStatus('unsaved')">${esc(cs.text || '')}</textarea></div></div>`;
+        }
+        out += `<button type="button" class="btn btn-outline btn-sm"
+            onclick="schedules[activeSched].customSections.splice(${i},1);renderSchedules();setSaveStatus('unsaved')">✕ Remove Section</button>
+          </div>`;
+    });
+    out += `<button type="button" class="btn btn-outline btn-sm"
+        onclick="schedules[activeSched].customSections.push({heading:'',kind:'kv',placement:'before-price',rows:[{label:'',value:''}]});renderSchedules();setSaveStatus('unsaved')">
+        + Add Custom Section</button>`;
+    return out;
+}
+function setCustomKind(i, kind) {
+    const cs = schedules[activeSched].customSections[i];
+    cs.kind = kind;
+    if (kind === 'kv' && !cs.rows) cs.rows = [{label:'',value:''}];
+    if (kind === 'table') { cs.columns = cs.columns || ['Column 1','Column 2']; cs.rows = [{cells: cs.columns.map(() => '')}]; }
+    renderSchedules(); setSaveStatus('unsaved');
+}
+function customAnnexHtml(sch) {
+    sch.customAnnexures = sch.customAnnexures || [];
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Custom Annexures</h3>`;
+    sch.customAnnexures.forEach((ca, i) => {
+        ca.photos = ca.photos || [];
+        out += `<div style="border:1px solid var(--gray-200);border-radius:8px;padding:1rem;margin-bottom:1rem;">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Annexure Title (e.g. Annexure-IX: Deed Copy)</label>
+              <input type="text" class="form-control" value="${esc(ca.title || '')}"
+                oninput="schedules[activeSched].customAnnexures[${i}].title=this.value;setSaveStatus('unsaved')"></div>
+            <div class="form-group"><label class="form-label">Caption (optional)</label>
+              <input type="text" class="form-control" value="${esc(ca.caption || '')}"
+                oninput="schedules[activeSched].customAnnexures[${i}].caption=this.value;setSaveStatus('unsaved')"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;margin-bottom:.75rem;">` +
+          ca.photos.map((ph, pi) => `<div><img class="thumb" src="${ph.dataUrl}">
+            <input type="text" class="form-control" placeholder="Caption" value="${esc(ph.caption || '')}"
+              oninput="schedules[activeSched].customAnnexures[${i}].photos[${pi}].caption=this.value;setSaveStatus('unsaved')" style="margin-top:.4rem;">
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:.4rem;"
+              onclick="schedules[activeSched].customAnnexures[${i}].photos.splice(${pi},1);renderSchedules();setSaveStatus('unsaved')">Remove</button></div>`).join('') +
+          `</div>
+          <label class="upload-label">📁 Upload
+            <input type="file" accept="image/*" multiple style="display:none;" onchange="handleCustomAnnexPhotos(this,${i})"></label>
+          <button type="button" class="btn btn-outline btn-sm"
+            onclick="schedules[activeSched].customAnnexures.splice(${i},1);renderSchedules();setSaveStatus('unsaved')">✕ Remove Annexure</button>
+          </div>`;
+    });
+    out += `<button type="button" class="btn btn-outline btn-sm"
+        onclick="schedules[activeSched].customAnnexures.push({title:'',caption:'',photos:[]});renderSchedules();setSaveStatus('unsaved')">
+        + Add Custom Annexure</button>`;
+    return out;
+}
+function handleCustomAnnexPhotos(input, i) {
+    const ca = schedules[activeSched].customAnnexures[i];
+    ca.photos = ca.photos || [];
+    [...input.files].forEach(file => {
+        if (file.size > 2 * 1024 * 1024) { UI.showToast(file.name + ' is over 2MB', 'error'); return; }
+        const reader = new FileReader();
+        reader.onload = e => { ca.photos.push({ dataUrl: e.target.result, name: file.name, caption: '' });
+            renderSchedules(); setSaveStatus('unsaved'); };
+        reader.readAsDataURL(file);
+    });
+    input.value = '';
+}
+
+function annexHtml(sch) {
+    const titles = CBPLCModel.ANNEX[sch.type];
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Annexures (Documents)</h3>
+      <p class="hint">যে Annexure-এ ছবি দিবে না, রিপোর্টে সেই পেজ আসবে না।</p>`;
+    out += fieldGroupHtml('Annexure Captions', [
+        {key:'ann_sketch_caption', label:'Hand Sketch Caption (Located: …)'},
+        {key:'ann_mouza_caption', label:'Mouza Map Caption'},
+        {key:'ann_coordinate', label:'Google Map Co-ordinate'},
+        {key:'ann_master_caption', label:'Master Plan Caption'},
+        {key:'ann_master_sheet', label:'Master Plan Sheet Line'}
+    ], sch);
+    titles.forEach((title, i) => {
+        const key = 'ann' + (i + 1);
+        const list = sch.photos[key] || [];
+        out += `<h4 style="margin:1rem 0 .5rem;color:var(--navy);">Annexure-${CBPLCModel.ROMAN[i]}: ${esc(title)}</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;margin-bottom:.75rem;">` +
+          list.map((p, pi) => `<div><img class="thumb" src="${p.dataUrl}">
+            <input type="text" class="form-control" placeholder="Caption" value="${esc(p.caption || '')}"
+              oninput="setCaption('${key}',${pi},this.value)" style="margin-top:.4rem;">
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:.4rem;"
+              onclick="aiCaption('${key}',${pi})">🤖 AI Caption</button>
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:.4rem;"
+              onclick="removePhoto('${key}',${pi})">Remove</button></div>`).join('') +
+          `</div><label class="upload-label">📁 Upload
+            <input type="file" accept="image/*" multiple style="display:none;"
+              onchange="handleSchedPhotos(this,'${key}')"></label>`;
+    });
+    return out;
+}
+function setCaption(key, pi, value) {
+    schedules[activeSched].photos[key][pi].caption = value; setSaveStatus('unsaved');
+}
+function removePhoto(key, pi) {
+    schedules[activeSched].photos[key].splice(pi, 1); renderSchedules(); setSaveStatus('unsaved');
+}
+function handleSchedPhotos(input, key) {
+    const sch = schedules[activeSched];
+    sch.photos[key] = sch.photos[key] || [];
+    [...input.files].forEach(file => {
+        if (file.size > 2 * 1024 * 1024) { UI.showToast(file.name + ' is over 2MB', 'error'); return; }
+        const reader = new FileReader();
+        reader.onload = e => {
+            sch.photos[key].push({ dataUrl: e.target.result, name: file.name, caption: '' });
+            renderSchedules(); setSaveStatus('unsaved');
+        };
+        reader.readAsDataURL(file);
+    });
+    input.value = '';
+}
+
+function valuationHtml(sch) {
+    let out = `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Valuation (Letter Summary)</h3>`;
+    if (sch.type === 'land') {
+        out += rowsTableHtml('Land Value Rows', 'land', [
+            {key:'desc',label:'Description'}, {key:'area',label:'Total Land Area (Decimal) — a'},
+            {key:'rate',label:'Present Rate per Decimal (BDT) — b'}], sch);
+        out += rowsTableHtml('Mouza Value Rows', 'mouza', [
+            {key:'desc',label:'Description (optional)'}, {key:'area',label:'Area (Decimal)'},
+            {key:'rate',label:'Mouza Rate per Decimal (BDT)'}], sch);
+    } else if (sch.type === 'flat') {
+        out += rowsTableHtml('Flat Value Rows', 'flat', [
+            {key:'desc',label:'Description'}, {key:'plan',label:'Flat Area as per Plan (Sft.) — a'},
+            {key:'phys',label:'Flat Area as per Physical (Sft.) — b'},
+            {key:'rate',label:'Present Rate per Sft. (BDT) — c'}, {key:'work',label:'Work Completion (%) — d'}], sch);
+        out += rowsTableHtml('Extra Amount Rows (custom যোগ/বাদ — বাদ হলে minus)', 'extra', [
+            {key:'desc',label:'Description'}, {key:'amount',label:'Amount (BDT)'}], sch);
+        out += fieldGroupHtml('', [
+            {key:'parking_desc', label:'Car Parking Description'},
+            {key:'parking_amount', label:'Car Parking Amount (BDT)'},
+            {key:'depreciation_pct', label:'Depreciation %'},
+            {key:'depreciation_note', label:'Depreciation Note (*Note)', type:'textarea'}
+        ], sch);
+    } else {
+        out += fieldGroupHtml('', [
+            {key:'lb_land_area', label:'Total Land Area (Decimal) — a'},
+            {key:'lb_land_rate', label:'Present Rate per Decimal (BDT) — b'},
+            {key:'lb_building_value', label:'Building Present Market Value (BDT) — d (খালি = floor-wise net)'},
+            {key:'lb_mouza_area', label:'Mouza Area (Decimal)'},
+            {key:'lb_mouza_rate', label:'Mouza Rate per Decimal (BDT)'},
+            {key:'depreciation_pct', label:'Building Depreciation %'},
+            {key:'depreciation_note', label:'Depreciation Note', type:'textarea'}
+        ], sch);
+    }
+    out += fieldGroupHtml('', [
+        {key:'fsv_pct', label:'Forced Sale Value % (default 80)'},
+        {key:'valuation_note', label:'Valuation Note (letter-এ table-এর নিচে, optional)', type:'textarea'}
+    ], sch);
+    out += `<div class="valuation-highlight"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;color:white;">
+      <div><div class="vh-label">Present Market Value</div><div id="calc-pmv" style="font-size:1.05rem;font-weight:600;color:var(--gold);">—</div></div>
+      <div><div class="vh-label">Forced Sale Value</div><div id="calc-fsv" style="font-size:1.05rem;font-weight:600;color:var(--gold);">—</div></div>
+      </div></div>`;
+    return out;
+}
+function renderCalc() {
+    const sch = schedules[activeSched];
+    if (!sch) return;
+    const c = CBPLCModel.compute(sch);
+    const pmv = document.getElementById('calc-pmv');
+    const fsv = document.getElementById('calc-fsv');
+    if (pmv) pmv.textContent = 'BDT ' + CBPLCModel.fmt(c.pmv);
+    if (fsv) fsv.textContent = 'BDT ' + CBPLCModel.fmt(c.fsv);
+}
+
+function renderSchedules() {
+    const tabs = document.getElementById('sched-tabs');
+    tabs.innerHTML = schedules.map((sch, i) =>
+        `<button type="button" class="sched-tab ${i === activeSched ? 'active' : ''}"
+           onclick="activeSched=${i};renderSchedules()">${CBPLCModel.schedLabel(i)} — ${CBPLCModel.TYPE_LABEL[sch.type]}</button>`).join('');
+    const editor = document.getElementById('sched-editor');
+    const sch = schedules[activeSched];
+    if (!sch) { editor.innerHTML = '<p class="hint">উপরে থেকে একটা schedule যোগ করো।</p>'; return; }
+    const M = CBPLCModel;
+    let out = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:1rem;">
+        <strong style="font-size:1.05rem;color:var(--navy);">${M.schedLabel(activeSched)} — ${M.TYPE_LABEL[sch.type]}</strong>
+        <button type="button" class="btn btn-outline btn-sm" onclick="moveSchedule(${activeSched},-1)">↑ Move Up</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="moveSchedule(${activeSched},1)">↓ Move Down</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="removeSchedule(${activeSched})">🗑 Remove Schedule</button>
+      </div>
+      <div class="form-row"><div class="form-group">
+        <label class="form-label">Schedule Title (e.g. Residential Flat at Gulshan, Dhaka)</label>
+        <input type="text" class="form-control" value="${esc(sch.title)}"
+          oninput="schedules[activeSched].title=this.value;setSaveStatus('unsaved')">
+      </div></div>`;
+    out += valuationHtml(sch);
+    if (sch.type === 'flat') out += fieldGroupHtml('Particulars of Proposed Borrower', M.BORROWER_FIELDS, sch);
+    else out += fieldGroupHtml('Particulars of Account', M.ACCOUNT_FIELDS, sch);
+    out += fieldGroupHtml('Particulars of Property Owner', M.ownerFields(sch.type === 'flat'), sch);
+    out += fieldGroupHtml('Schedule of Property', M.scheduleFields(sch.type), sch);
+    out += `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Property Identification${sch.type === 'flat' ? ' — Property' : ''}</h3>` + chowHtml(sch, false);
+    if (sch.type === 'flat') out += `<h3 style="font-family:var(--font-display);margin:1.5rem 0 .75rem;color:var(--navy);">Property Identification — Flat</h3>` + chowHtml(sch, true);
+    out += fieldGroupHtml('Other Features of Property', M.otherFeatureFields(sch.type === 'flat'), sch);
+    if (sch.type !== 'land') out += fieldGroupHtml('Civil Construction of Property', M.civilFields(sch.type === 'flat'), sch);
+    if (sch.type === 'flat') {
+        out += fieldGroupHtml('Flat Specification', M.FLAT_SPEC_FIELDS, sch);
+        out += rowsTableHtml('Flat Area Deviation', 'flatArea', [
+            {key:'label',label:'Particulars'}, {key:'plan',label:'As per Approved Plan (Sft.)'},
+            {key:'phys',label:'As per Physical (Sft.)'}], sch);
+        out += rowsTableHtml('Setback Comparison with Approved Plan', 'setback', [
+            {key:'dir',label:'Direction'}, {key:'plan',label:'As per Approved Plan (Ft.) — a'},
+            {key:'phys',label:'As per Physical Inspection (Ft.) — b'}], sch);
+        out += rowsTableHtml('Construction Work Completion Percentage (Flat)', 'workFlat',
+            [{key:'floor',label:'Floor'}, ...M.WORK_COLS.map((c, i) => ({key:'w' + i, label:c}))], sch, '+ Add Floor');
+        out += rowsTableHtml('Construction Work Completion Percentage (Building)', 'buildingWork', [
+            {key:'label',label:'Particulars'}, {key:'pct',label:'Work Completion (%)'}], sch);
+        out += fieldGroupHtml('', [{key:'building_work_total', label:'Total Work Completion of Building (%)'}], sch);
+    }
+    if (sch.type === 'land-building') {
+        out += rowsTableHtml('Floor Area Deviation', 'floorArea', [
+            {key:'floor',label:'Floor'}, {key:'plan',label:'Area as per Plan (Sft.)'},
+            {key:'phys',label:'Area as per Physical (Sft.)'}], sch);
+        out += rowsTableHtml('Unit Information (per floor)', 'unitInfo',
+            [{key:'label',label:'Particulars'},
+             ...['Ground','1st','2nd','3rd','4th','5th','6th','7th','8th','9th']
+                .map((fl, i) => ({key:'f' + i, label: fl + ' Floor'}))], sch);
+        out += rowsTableHtml('Setback Comparison with Approved Plan', 'setback', [
+            {key:'dir',label:'Direction'}, {key:'plan',label:'As Per Approved Plan (Ft.) — a'},
+            {key:'phys',label:'As Per Physical Inspection (Ft.) — b'}], sch);
+        out += rowsTableHtml('Construction Work Completion Percentage', 'workFlat',
+            [{key:'floor',label:'Floor'}, ...M.WORK_COLS.map((c, i) => ({key:'w' + i, label:c}))], sch, '+ Add Floor');
+        out += rowsTableHtml('Floor-wise Building Value', 'floorValue', [
+            {key:'floor',label:'Floor'}, {key:'plan',label:'Area as per Plan (Sft.) — a'},
+            {key:'phys',label:'Area as per Physical (Sft.) — b'},
+            {key:'cost',label:'Construction Cost per Sft. (BDT) — c'},
+            {key:'work',label:'Work Completion (%) — f'}], sch, '+ Add Floor');
+    }
+    out += fieldGroupHtml('Price Reference', M.PRICE_FIELDS, sch);
+    out += fieldGroupHtml(sch.type === 'flat' ? 'Observations/Comments' : 'Observation/Comments',
+        [{key:'observation', label:'Observation/Comments', type:'textarea'}], sch);
+    out += `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="aiWrite('observation','observation')">🤖 AI Observation লিখো</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="aiWrite('price_justification','pr_justification')">🤖 AI Price Justification লিখো</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="aiWrite('description','of_description')">🤖 AI Description লিখো</button>
+      </div>`;
+    out += customSectionsHtml(sch);
+    out += annexHtml(sch);
+    out += customAnnexHtml(sch);
+    editor.innerHTML = out;
+    renderCalc();
+}
+
+// ── Surveyors / signatories ──────────────────────────────────
+function renderPeople() {
+    document.getElementById('surveyor-rows').innerHTML = surveyors.map((s, i) => `
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Surveyor ${i + 1} — Name</label>
+          <input type="text" class="form-control" value="${esc(s.name)}" oninput="surveyors[${i}].name=this.value;setSaveStatus('unsaved')"></div>
+        <div class="form-group"><label class="form-label">Designation</label>
+          <input type="text" class="form-control" value="${esc(s.desig)}" oninput="surveyors[${i}].desig=this.value;setSaveStatus('unsaved')"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">NID Number</label>
+          <input type="text" class="form-control" value="${esc(s.nid)}" oninput="surveyors[${i}].nid=this.value;setSaveStatus('unsaved')"></div>
+        <div class="form-group"><label class="form-label">Contact Number</label>
+          <input type="text" class="form-control" value="${esc(s.contact)}" oninput="surveyors[${i}].contact=this.value;setSaveStatus('unsaved')"></div>
+      </div>`).join('') +
+      `<button type="button" class="btn btn-outline btn-sm" onclick="surveyors.push({name:'',desig:'',nid:'',contact:''});renderPeople()">+ Add Surveyor</button>`;
+    document.getElementById('signatory-rows').innerHTML = signatories.map((s, i) => `
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Signatory ${i + 1} — Name</label>
+          <input type="text" class="form-control" value="${esc(s.name)}" oninput="signatories[${i}].name=this.value;setSaveStatus('unsaved')"></div>
+        <div class="form-group"><label class="form-label">Designation</label>
+          <input type="text" class="form-control" value="${esc(s.desig)}" oninput="signatories[${i}].desig=this.value;setSaveStatus('unsaved')"></div>
+      </div>
+      <div class="form-row"><div class="form-group">
+        ${s.img ? `<img src="${s.img}" style="height:44px;display:block;margin-bottom:.5rem;">` : ''}
+        <label class="upload-label">✍️ Signature Image (optional)
+          <input type="file" accept="image/*" style="display:none;" onchange="handleSignImg(this,${i})"></label>
+      </div></div>`).join('') +
+      `<button type="button" class="btn btn-outline btn-sm" onclick="signatories.push({name:'',desig:'',img:''});renderPeople()">+ Add Signatory</button>`;
+}
+function handleSignImg(input, i) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => { signatories[i].img = e.target.result; renderPeople(); setSaveStatus('unsaved'); };
+    reader.readAsDataURL(file);
+}
+
+// ── AI Assistant ─────────────────────────────────────────────
+function aiResult(html) { document.getElementById('ai-results').innerHTML = html; }
+async function aiWrite(kind, fieldKey) {
+    const sch = schedules[activeSched];
+    UI.showToast('AI লিখছে…', 'success', 2000);
+    const res = await AMKAI.write(kind, { type: sch.type, title: sch.title, fields: sch.fields,
+        valuation: CBPLCModel.compute(sch) });
+    sch.fields[fieldKey] = res.text;
+    renderSchedules(); setSaveStatus('unsaved');
+    UI.showToast(res.source === 'ai' ? 'AI draft বসানো হয়েছে — check করে নাও'
+        : 'AI server চালু নেই, local draft বসানো হয়েছে — check করে নাও', 'success');
+}
+async function aiWriteLetter() {
+    UI.showToast('AI লিখছে…', 'success', 2000);
+    const res = await AMKAI.write('letter_note', { schedules: schedules.map(sch =>
+        ({ type: sch.type, title: sch.title, valuation: CBPLCModel.compute(sch) })) });
+    document.querySelector('[data-field="letter_custom_after"]').value = res.text;
+    setSaveStatus('unsaved');
+    UI.showToast('Letter note বসানো হয়েছে — check করে নাও', 'success');
+}
+async function aiQA() {
+    aiResult('Check হচ্ছে…');
+    const { issues, source } = await AMKAI.qaReview(collectFormData());
+    if (!issues.length) { aiResult('✅ কোনো সমস্যা পাওয়া যায়নি।'); return; }
+    const icon = { error: '🔴', warn: '🟡', info: '🔵' };
+    aiResult('<strong>QA Check' + (source === 'ai' ? ' (AI সহ)' : ' (local)') + ':</strong><ul style="margin:.5rem 0 0 1.2rem;">' +
+        issues.map(i => '<li>' + icon[i.level] + ' ' + esc(i.msg) + '</li>').join('') + '</ul>');
+}
+async function aiDocFill(input) {
+    const file = input.files[0];
+    if (!file) return;
+    aiResult('Document পড়া হচ্ছে…');
+    try {
+        const fields = await AMKAI.extractDocument(file);
+        const sch = schedules[activeSched];
+        let n = 0;
+        Object.entries(fields).forEach(([k, v]) => { if (v) { sch.fields[k] = String(v); n++; } });
+        renderSchedules(); setSaveStatus('unsaved');
+        aiResult('✅ ' + n + 'টা field বসানো হয়েছে (' + CBPLCModel.schedLabel(activeSched) + ') — প্রতিটা check করে নাও।');
+    } catch (e) {
+        aiResult('⚠️ Document auto-fill-এর জন্য AI server (Edge Function + API key) চালু করা লাগবে। Setup guide দেখো। (' + esc(e.message) + ')');
+    }
+    input.value = '';
+}
+async function aiMouza() {
+    const sch = schedules[activeSched];
+    const mouza = sch.fields.sch_mouza || '';
+    const district = sch.fields.sch_district || '';
+    if (!mouza) { aiResult('আগে Schedule of Property-তে Mouza-র নাম (বাংলায়) লিখো।'); return; }
+    aiResult('Mouza rate খোঁজা হচ্ছে…');
+    try {
+        const rows = await AMKAI.mouzaLookup(district, mouza);
+        if (!rows.length) { aiResult('এই mouza-র rate পাওয়া যায়নি। District English-এ আর Mouza বাংলায় লিখে আবার চেষ্টা করো।'); return; }
+        aiResult('<strong>' + esc(mouza) + ' — Mouza Rates (টাকা/শতক):</strong>' +
+            '<div class="floor-table-wrapper" style="margin-top:.5rem;"><table class="floor-table"><thead><tr>' +
+            '<th>Office</th><th>JL</th><th>শ্রেণী</th><th>Rate</th><th></th></tr></thead><tbody>' +
+            rows.map((r, i) => '<tr><td>' + esc(r.office) + '</td><td>' + esc(r.jl_no) + '</td><td>' +
+                esc(r.land_class) + '</td><td>' + CBPLCModel.fmt(r.rate_per_decimal) + '</td>' +
+                '<td><button type="button" class="btn btn-outline btn-sm" onclick="aiUseMouzaRate(' +
+                r.rate_per_decimal + ')">Use</button></td></tr>').join('') +
+            '</tbody></table></div><p class="hint">Use চাপলে rate টা এই schedule-এর Mouza Value-তে বসবে। দলিলের কাজের আগে মূল তালিকার সাথে মিলিয়ে নিও।</p>');
+    } catch (e) {
+        aiResult('⚠️ Mouza rate table এখনো Supabase-এ import করা হয়নি। Setup guide অনুযায়ী mouza_rates.csv import করো। (' + esc(e.message) + ')');
+    }
+}
+function aiUseMouzaRate(rate) {
+    const sch = schedules[activeSched];
+    if (sch.type === 'land') {
+        sch.rows.mouza = sch.rows.mouza || [];
+        if (!sch.rows.mouza.length) sch.rows.mouza.push({desc:'',area:'',rate:''});
+        sch.rows.mouza[0].rate = String(rate);
+        if (!sch.rows.mouza[0].area && sch.rows.land[0]) sch.rows.mouza[0].area = sch.rows.land[0].area;
+    } else if (sch.type === 'land-building') {
+        sch.fields.lb_mouza_rate = String(rate);
+        if (!sch.fields.lb_mouza_area) sch.fields.lb_mouza_area = sch.fields.lb_land_area || '';
+    } else {
+        UI.showToast('Flat schedule-এ mouza rate সরাসরি বসে না — rate টা note করে রাখো: ' + rate, 'success');
+        return;
+    }
+    renderSchedules(); setSaveStatus('unsaved');
+    UI.showToast('Mouza rate বসানো হয়েছে', 'success');
+}
+function aiVoice() {
+    aiResult('🎤 বলো… (বাংলায় বলতে পারো, যেমন: "মৌজা গুলশান, জেলা ঢাকা, জমির পরিমাণ ১০ শতক")');
+    AMKAI.voice(async transcript => {
+        aiResult('শুনেছি: "' + esc(transcript) + '" — field-এ বসানো হচ্ছে…');
+        try {
+            const labels = {};
+            [...CBPLCModel.scheduleFields(schedules[activeSched].type),
+             ...CBPLCModel.otherFeatureFields(false)].forEach(f => labels[f.key] = f.label);
+            const fields = await AMKAI.voiceToFields(transcript, labels);
+            const sch = schedules[activeSched];
+            let n = 0;
+            Object.entries(fields).forEach(([k, v]) => { if (v && k in labels) { sch.fields[k] = String(v); n++; } });
+            renderSchedules(); setSaveStatus('unsaved');
+            aiResult('✅ ' + n + 'টা field বসানো হয়েছে — check করে নাও।');
+        } catch (e) {
+            aiResult('শুনেছি: "' + esc(transcript) + '"<br>⚠️ Field-এ auto বসাতে AI server লাগবে। লেখাটা copy করে বসাতে পারো।');
+        }
+    }, err => aiResult('⚠️ Voice কাজ করেনি: ' + esc(String(err))));
+}
+async function aiCaption(key, pi) {
+    const photo = schedules[activeSched].photos[key][pi];
+    UI.showToast('AI caption দিচ্ছে…', 'success', 2000);
+    try {
+        photo.caption = await AMKAI.captionPhoto(photo.dataUrl);
+        renderSchedules(); setSaveStatus('unsaved');
+    } catch (e) {
+        UI.showToast('AI caption-এর জন্য AI server চালু করা লাগবে', 'error');
+    }
+}
+
+// ── Collect / populate ───────────────────────────────────────
+function collectFormData() {
+    const data = {};
+    document.querySelectorAll('[data-field]').forEach(el => { data[el.dataset.field] = el.value; });
+    data.schedules = schedules;
+    data._surveyors = surveyors;
+    data._signatories = signatories;
+    data._formType = 'cbplc-report';
+    return data;
+}
+function populateFormData(fd) {
+    if (!fd) return;
+    document.querySelectorAll('[data-field]').forEach(el => {
+        if (fd[el.dataset.field] != null) el.value = fd[el.dataset.field];
+    });
+    if (Array.isArray(fd.schedules) && fd.schedules.length) schedules = fd.schedules;
+    if (Array.isArray(fd._surveyors) && fd._surveyors.length) surveyors = fd._surveyors;
+    if (Array.isArray(fd._signatories) && fd._signatories.length) signatories = fd._signatories;
+    activeSched = 0;
+    renderSchedules(); renderPeople();
+}
+
+// ── Save / submit / preview / docx ───────────────────────────
+async function saveDraft() {
+    setSaveStatus('saving');
+    try {
+        const sub = await DB.saveDraft(currentUserId, collectFormData(), currentSubmissionId);
+        currentSubmissionId = sub.id;
+        history.replaceState({}, '', `cbplc-report-form.html?id=${currentSubmissionId}`);
+        setSaveStatus('saved'); UI.showToast('Draft saved', 'success', 2000);
+    } catch (err) { setSaveStatus('unsaved'); UI.showToast('Save failed: ' + err.message, 'error'); }
+}
+async function submitReport() {
+    if (!confirm('Submit this report?')) return;
+    setSaveStatus('saving');
+    try {
+        const sub = await DB.submitReport(currentUserId, collectFormData(), currentSubmissionId);
+        currentSubmissionId = sub.id;
+        history.replaceState({}, '', `cbplc-report-form.html?id=${currentSubmissionId}`);
+        const badge = document.getElementById('status-indicator');
+        badge.style.display = 'inline-flex';
+        badge.className = 'status-badge status-submitted';
+        badge.textContent = 'Submitted';
+        setSaveStatus('saved'); UI.showToast('Report submitted!', 'success');
+    } catch (err) { setSaveStatus('unsaved'); UI.showToast('Submit failed: ' + err.message, 'error'); }
+}
+async function previewPDF() {
+    try { await CBPLCPDF.render(collectFormData(), null, 'preview'); }
+    catch (err) { UI.showToast('PDF failed: ' + err.message, 'error'); }
+}
+async function downloadDOCX() {
+    try { await CBPLCDocx.render(collectFormData(), 'download'); }
+    catch (err) { UI.showToast('DOCX failed: ' + err.message, 'error'); }
+}
+
+// ── Init ─────────────────────────────────────────────────────
+async function init() {
+    const byBlock = document.querySelector('[data-field="submitted_by_block"]');
+    if (!byBlock.value) byBlock.value =
+        'AMK Advisory Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: service@amkadvisory.com\nwww.amkadvisory.com\nContact: +88 01841-132714';
+    const toBlock = document.querySelector('[data-field="submitted_to_block"]');
+    if (!toBlock.value) toBlock.value =
+        'Mr. Partha Pratim Roy\nSenior Manager\nSME Credit Documentation\nCredit Administration Department\nCity Bank PLC.\nUday Tower (7th Floor), 57-57A Gulshan Avenue, Gulshan-1, Dhaka- 1212';
+    schedules = [blankSchedule('land')];
+    renderSchedules(); renderPeople();
+    const session = await Auth.requireAuth();
+    if (!session) return;
+    currentUserId = session.user.id;
+    const subId = new URLSearchParams(window.location.search).get('id');
+    if (subId) {
+        try {
+            const sub = await DB.getSubmission(subId);
+            currentSubmissionId = sub.id;
+            populateFormData(sub.form_data);
+            const badge = document.getElementById('status-indicator');
+            badge.style.display = 'inline-flex';
+            badge.className = `status-badge status-${sub.status}`;
+            badge.textContent = sub.status.charAt(0).toUpperCase() + sub.status.slice(1);
+            const title = sub.form_data?.reference_account_name;
+            if (title) document.getElementById('form-title').textContent = title;
+            setSaveStatus('saved');
+        } catch (err) { UI.showToast('Failed to load: ' + err.message, 'error'); }
+    }
+    document.addEventListener('input', () => setSaveStatus('unsaved'));
+    setInterval(() => {
+        if (document.getElementById('save-status').textContent === 'Unsaved changes') saveDraft();
+    }, 90000);
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

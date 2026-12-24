@@ -66,6 +66,7 @@
                 <a href="ebl-land-building-form.html" style="display:block;padding:0.75rem 1.25rem;font-size:0.875rem;color:var(--navy);text-decoration:none;transition:background var(--transition);" onmouseover="this.style.background='var(--gray-100)'" onmouseout="this.style.background='white'">🏗️ EBL HL Land &amp; Building</a>
                 <a href="ebl-flat-form.html"          style="display:block;padding:0.75rem 1.25rem;font-size:0.875rem;color:var(--navy);text-decoration:none;transition:background var(--transition);" onmouseover="this.style.background='var(--gray-100)'" onmouseout="this.style.background='white'">🏢 EBL HL Flat</a>
                 <a href="ucb-flat-form.html"          style="display:block;padding:0.75rem 1.25rem;font-size:0.875rem;color:var(--navy);text-decoration:none;transition:background var(--transition);" onmouseover="this.style.background='var(--gray-100)'" onmouseout="this.style.background='white'">🏢 UCB HL Flat</a>
+                <a href="cbplc-report-form.html"         style="display:block;padding:0.75rem 1.25rem;font-size:0.875rem;color:var(--navy);text-decoration:none;transition:background var(--transition);" onmouseover="this.style.background='var(--gray-100)'" onmouseout="this.style.background='white'">🏦 CBPLC (City Bank) Report</a>
                 <a href="lbfl-flat-form.html"         style="display:block;padding:0.75rem 1.25rem;font-size:0.875rem;color:var(--navy);text-decoration:none;transition:background var(--transition);" onmouseover="this.style.background='var(--gray-100)'" onmouseout="this.style.background='white'">🏢 LBFL Flat (LankaBangla)</a>
             </div>
         </div>
@@ -210,6 +211,23 @@
         <div id="table-lbfl"><div class="empty-table">Loading...</div></div>
     </div>
 
+    <!-- CBPLC (City Bank) Report Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🏦 CBPLC (City Bank) Report
+                <span class="table-section-count" id="count-cbplc-report">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="filterSection('cbplc-report','all',this)">All</button>
+                <button class="section-filter-tab" onclick="filterSection('cbplc-report','draft',this)">Drafts</button>
+                <button class="section-filter-tab" onclick="filterSection('cbplc-report','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="filterSection('cbplc-report','reviewed',this)">Reviewed</button>
+            </div>
+        </div>
+        <div id="table-cbplc-report"><div class="empty-table">Loading...</div></div>
+    </div>
+
 </div>
 
 <div id="toast-container"></div>
@@ -228,6 +246,10 @@
 <script src="forms/ebl-flat/pdf-template.js"></script>
 <script src="forms/ucb-flat/pdf-template.js"></script>
 <script src="forms/lbfl-flat/pdf-template.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="forms/cbplc-report/model.js"></script>
+<script src="forms/cbplc-report/pdf-template.js"></script>
+<script src="forms/cbplc-report/docx-template.js"></script>
 
 <script>
 let currentUserId = null;
@@ -239,7 +261,7 @@ function escapeHtml(value) {
     }[c]));
 }
 // Track active filter per section
-const sectionFilters = { vehicle: 'all', cbplc: 'all', property: 'all', ebl: 'all', 'ebl-flat': 'all', 'ucb-flat': 'all', lbfl: 'all' };
+const sectionFilters = { vehicle: 'all', cbplc: 'all', property: 'all', ebl: 'all', 'ebl-flat': 'all', 'ucb-flat': 'all', lbfl: 'all', 'cbplc-report': 'all' };
 
 async function init() {
     const session = await Auth.requireAuth();
@@ -301,7 +323,7 @@ function setCachedSubmissions(data) {
 }
 
 async function loadSubmissions(forceRefresh = false) {
-    const TABLE_IDS = ['table-vehicle','table-cbplc','table-property','table-ebl','table-ebl-flat', 'table-ucb-flat', 'table-lbfl'];
+    const TABLE_IDS = ['table-vehicle','table-cbplc','table-property','table-ebl','table-ebl-flat', 'table-ucb-flat', 'table-lbfl', 'table-cbplc-report'];
 
     // Serve from cache when available and not forced
     if (!forceRefresh) {
@@ -340,6 +362,7 @@ function getFormType(sub) {
     if (type === 'ebl-flat')         return 'ebl-flat';
     if (type === 'ucb-flat')         return 'ucb-flat';
     if (type === 'lbfl-flat')        return 'lbfl';
+    if (type === 'cbplc-report')     return 'cbplc-report';
     if (type === 'ebl-land-building') return 'ebl';
     if (type === 'property-valuation') return 'property';
     if (type === 'cbplc-vehicle-valuation') return 'cbplc';
@@ -347,7 +370,7 @@ function getFormType(sub) {
 }
 
 function renderAllSections() {
-    const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [] };
+    const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [], 'cbplc-report': [] };
     allSubmissions.forEach(sub => {
         const t = getFormType(sub);
         grouped[t].push(sub);
@@ -360,6 +383,7 @@ function renderAllSections() {
     document.getElementById('count-ebl-flat').textContent       = grouped['ebl-flat'].length;
     document.getElementById('count-ucb-flat').textContent       = grouped['ucb-flat'].length;
     document.getElementById('count-lbfl').textContent           = grouped.lbfl.length;
+    document.getElementById('count-cbplc-report').textContent   = grouped['cbplc-report'].length;
 
     renderTable('vehicle',       grouped.vehicle,            sectionFilters.vehicle);
     renderTable('cbplc',         grouped.cbplc,              sectionFilters.cbplc);
@@ -368,6 +392,7 @@ function renderAllSections() {
     renderTable('ebl-flat',      grouped['ebl-flat'],        sectionFilters['ebl-flat']);
     renderTable('ucb-flat',      grouped['ucb-flat'],        sectionFilters['ucb-flat']);
     renderTable('lbfl',          grouped.lbfl,               sectionFilters.lbfl);
+    renderTable('cbplc-report',  grouped['cbplc-report'],    sectionFilters['cbplc-report']);
 }
 
 function filterSection(section, status, btn) {
@@ -376,7 +401,7 @@ function filterSection(section, status, btn) {
     parent.querySelectorAll('.section-filter-tab').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
-    const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [] };
+    const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [], 'cbplc-report': [] };
     allSubmissions.forEach(sub => {
         const t = getFormType(sub);
         if (grouped[t]) grouped[t].push(sub);
@@ -399,11 +424,13 @@ function renderTable(section, list, statusFilter) {
     const isEBLFlat     = section === 'ebl-flat';
     const isUCBFlat     = section === 'ucb-flat';
     const isLBFL        = section === 'lbfl';
+    const isCBPLCReport = section === 'cbplc-report';
 
     const formUrl = isEBLFlat    ? 'ebl-flat-form.html'
                   : isEBL        ? 'ebl-land-building-form.html'
                   : isUCBFlat    ? 'ucb-flat-form.html'
                   : isLBFL       ? 'lbfl-flat-form.html'
+                  : isCBPLCReport ? 'cbplc-report-form.html'
                   : (section === 'cbplc') ? 'cbplc-vehicle.html'
                   : isVehicle    ? 'form.html'
                   : 'property-form.html';
@@ -428,6 +455,10 @@ function renderTable(section, list, statusFilter) {
         } else if (isUCBFlat) {
             fileRef     = fd.flat_address || fd.property_location || fd.valuation_ref_no || 'UCB Flat';
             refNo       = fd.amk_ref || fd.reference_no || fd.valuation_ref_no || '—';
+            accountName = fd.reference_account_name || '—';
+        } else if (isCBPLCReport) {
+            fileRef     = fd.reference_account_name || 'CBPLC Report';
+            refNo       = fd.letter_ref || '—';
             accountName = fd.reference_account_name || '—';
         } else if (isLBFL) {
             fileRef     = fd.property_address || 'LBFL Flat';
@@ -464,6 +495,7 @@ function renderTable(section, list, statusFilter) {
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                     <button class="btn btn-sm btn-primary" onclick="downloadReport('${sub.id}','${section}')">PDF</button>
+                    ${isCBPLCReport ? `<button class="btn btn-sm btn-outline" onclick="downloadDOCXReport('${sub.id}')">DOCX</button>` : ''}
                     ${deleteBtn}
                 </div>
             </td>
@@ -506,6 +538,8 @@ async function downloadReport(id, section) {
             await PDFEngine.generate(formData, UCBFlatPDF);
         } else if (section === 'lbfl') {
             await PDFEngine.generate(formData, LBFLFlatPDF);
+        } else if (section === 'cbplc-report') {
+            await PDFEngine.generate(formData, CBPLCPDF);
         } else if (section === 'ebl') {
             await PDFEngine.generate(formData, EBLLandBuildingPDF);
         } else if (section === 'ebl-flat') {
@@ -533,11 +567,19 @@ async function previewReport(id, section) {
         else if (section === 'ebl-flat')  template = EBLFlatPDF;
         else if (section === 'ucb-flat')  template = UCBFlatPDF;
         else if (section === 'lbfl')      template = LBFLFlatPDF;
+        else if (section === 'cbplc-report') template = CBPLCPDF;
         else if (section === 'cbplc')     template = CBLVehicleValuationPDF;
         else                              template = VehicleValuationPDF;
 
         await PDFEngine.preview(formData, template);
     } catch(err) { UI.showToast('Preview failed: ' + err.message, 'error'); }
+}
+
+async function downloadDOCXReport(id) {
+    try {
+        const { data } = await db.from('submissions').select('*').eq('id', id).single();
+        await CBPLCDocx.render(data?.form_data, 'download');
+    } catch(err) { UI.showToast('DOCX failed: ' + err.message, 'error'); }
 }
 
 function toggleNewMenu() {
