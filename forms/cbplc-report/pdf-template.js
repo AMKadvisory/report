@@ -82,7 +82,7 @@ const CBPLCPDF = {
                             doc.rect(x, y, w, rh);
                         }
                         const boldCell = isHeader || (typeof s.cell === 'object' && s.cell && s.cell.bold);
-                        setFont(boldCell ? 'bold' : isSub ? 'italic' : 'normal', sz);
+                        setFont(boldCell ? 'bold' : (isSub || blk.italic) ? 'italic' : 'normal', sz);
                         const align = (typeof s.cell === 'object' && s.cell && s.cell.align) ||
                             (s.start === 0 && !isHeader && !isSub ? 'left' : 'center');
                         wrapped[si].forEach((l, li) => {
@@ -100,12 +100,13 @@ const CBPLCPDF = {
                 return y + 2.5;
             }
             function kv(y, blk) {
+                const ksz = blk.size || 10;
                 const labelW = blk.labelW || 58, colonW = 5, valW = CW - labelW - colonW;
                 blk.rows.forEach(([label, value]) => {
                     const style = blk.bold ? 'bold' : 'normal';
-                    const lLines = wrap(label, labelW - 3, 10, style);
-                    const vLines = wrap(value ?? '', valW - 3, 10, style);
-                    const rh = Math.max(lLines.length, vLines.length) * lineH(10) + 1.2;
+                    const lLines = wrap(label, labelW - 3, ksz, blk.labelBold ? 'bold' : style);
+                    const vLines = wrap(value ?? '', valW - 3, ksz, style);
+                    const rh = Math.max(lLines.length, vLines.length) * lineH(ksz) + 1.2;
                     y = ensure(y, rh);
                     if (!blk.noBorder) {
                         doc.setDrawColor(160, 160, 160); doc.setLineWidth(0.15);
@@ -113,10 +114,11 @@ const CBPLCPDF = {
                         doc.rect(ML + labelW, y, colonW, rh);
                         doc.rect(ML + labelW + colonW, y, valW, rh);
                     }
-                    setFont(style, 10);
-                    lLines.forEach((l, i) => doc.text(l, ML + 1.5, y + 3.9 + i * lineH(10)));
+                    setFont(blk.labelBold ? 'bold' : style, ksz);
+                    lLines.forEach((l, i) => doc.text(l, ML + 1.5, y + 3.9 + i * lineH(ksz)));
                     doc.text(':', ML + labelW + 1.5, y + 3.9);
-                    vLines.forEach((l, i) => doc.text(l, ML + labelW + colonW + 1.5, y + 3.9 + i * lineH(10)));
+                    setFont(style, ksz);
+                    vLines.forEach((l, i) => doc.text(l, ML + labelW + colonW + 1.5, y + 3.9 + i * lineH(ksz)));
                     y += rh;
                 });
                 return y + 2.5;
@@ -165,7 +167,7 @@ const CBPLCPDF = {
             let y = 55;
             y = para(y, 'INSPECTION, SURVEY & VALUATION REPORT',
                 { size: 18, bold: true, align: 'center', after: 14 });
-            y = kv(y, { labelW: 58, rows: [
+            y = kv(y, { labelW: 58, size: 11, labelBold: true, rows: [
                 ['Reference Account Name', fd.reference_account_name || ''],
                 ['Reference No.', fd.reference_no || ''],
                 ['W/O Received Date', M.dt(fd.wo_received_date)],
@@ -174,11 +176,11 @@ const CBPLCPDF = {
             const surveyors = (fd._surveyors || []).filter(s => s.name || s.desig || s.nid || s.contact);
             if (surveyors.length) {
                 const cols = [42, ...Array(surveyors.length).fill((CW - 42) / surveyors.length)];
-                y = drawTable(y, { cols, header: null, noBorder: true, rows: [
-                    ['Surveyor Name', ...surveyors.map(s => ({ t: s.name || '', align: 'left' }))],
-                    ['Designation', ...surveyors.map(s => ({ t: s.desig || '', align: 'left' }))],
-                    ['NID Number', ...surveyors.map(s => ({ t: s.nid || '', align: 'left' }))],
-                    ['Contact Number', ...surveyors.map(s => ({ t: s.contact || '', align: 'left' }))]
+                y = drawTable(y, { cols, size: 11, header: null, noBorder: true, rows: [
+                    [{ t: 'Surveyor Name', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.name || '', align: 'left' }))],
+                    [{ t: 'Designation', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.desig || '', align: 'left' }))],
+                    [{ t: 'NID Number', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.nid || '', align: 'left' }))],
+                    [{ t: 'Contact Number', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.contact || '', align: 'left' }))]
                 ] });
                 y += 8;
             }
@@ -188,20 +190,20 @@ const CBPLCPDF = {
             y = Math.max(y + 32, 185); // balance cover page whitespace
             y = ensure(y, 55);
             const half = CW / 2;
-            setFont('bold', 10);
+            setFont('bold', 11);
             doc.text('Submitted by:', ML, y);
             doc.text('Submitted to:', ML + half, y);
             y += 6;
             const nLines = Math.max(byLines.length, toLines.length);
             for (let i = 0; i < nLines; i++) {
                 const style = i === 0 ? 'bold' : 'normal';
-                const l1 = byLines[i] ? wrap(byLines[i], half - 4, 10, style) : [];
-                const l2 = toLines[i] ? wrap(toLines[i], half - 4, 10, style) : [];
+                const l1 = byLines[i] ? wrap(byLines[i], half - 4, 11, style) : [];
+                const l2 = toLines[i] ? wrap(toLines[i], half - 4, 11, style) : [];
                 const n = Math.max(l1.length, l2.length, 1);
-                setFont(style, 10);
-                l1.forEach((l, li) => doc.text(l, ML, y + li * 4.6));
-                l2.forEach((l, li) => doc.text(l, ML + half, y + li * 4.6));
-                y += n * 4.6;
+                setFont(style, 11);
+                l1.forEach((l, li) => doc.text(l, ML, y + li * 5.0));
+                l2.forEach((l, li) => doc.text(l, ML + half, y + li * 5.0));
+                y += n * 5.0;
             }
 
             // ── Body blocks ──

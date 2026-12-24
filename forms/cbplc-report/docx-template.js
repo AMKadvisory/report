@@ -54,7 +54,7 @@ const CBPLCDocx = (() => {
             if (span > 1) tcPr += '<w:gridSpan w:val="' + span + '"/>';
             return '<w:tc><w:tcPr>' + tcPr + '</w:tcPr>' +
                 para(text, { size: blk.size || 10, bold: isHeader || (isObj && cell.bold),
-                             italic: isSub, align: align === 'left' ? undefined : align, after: 0.5 }) + '</w:tc>';
+                             italic: isSub || blk.italic, align: align === 'left' ? undefined : align, after: 0.5 }) + '</w:tc>';
         };
         const rowXml = (cells, isHeader, isSub) => {
             let ci = 0, out = '';
@@ -76,10 +76,10 @@ const CBPLCDocx = (() => {
     }
     function kvXml(blk) {
         const labelW = blk.labelW || 58, colonW = 5, valW = 165.55 - labelW - colonW;
-        return tableXml({ cols: [labelW, colonW, valW], noBorder: blk.noBorder, size: 10,
+        return tableXml({ cols: [labelW, colonW, valW], noBorder: blk.noBorder, size: blk.size || 10,
             rows: blk.rows.map(([label, value]) => [
-                { t: label, bold: blk.bold, align: 'left' },
-                { t: ':', bold: blk.bold, align: 'left' },
+                { t: label, bold: blk.bold || blk.labelBold, align: 'left' },
+                { t: ':', bold: blk.bold || blk.labelBold, align: 'left' },
                 { t: value ?? '', bold: blk.bold, align: 'left' }]) });
     }
 
@@ -137,25 +137,25 @@ const CBPLCDocx = (() => {
         body += para('', { after: 18 });
         body += para('INSPECTION, SURVEY & VALUATION REPORT',
             { size: 18, bold: true, align: 'center', after: 14 });
-        body += kvXml({ rows: [
+        body += kvXml({ size: 11, labelBold: true, rows: [
             ['Reference Account Name', fd.reference_account_name || ''],
             ['Reference No.', fd.reference_no || ''],
             ['W/O Received Date', model.dt(fd.wo_received_date)],
             ['Date of Inspection', fd.inspection_date_text || model.dt(fd.inspection_date)]] });
         const surveyors = (fd._surveyors || []).filter(s => s.name || s.desig || s.nid || s.contact);
         if (surveyors.length) {
-            body += tableXml({ noBorder: true, size: 10,
+            body += tableXml({ noBorder: true, size: 11,
                 cols: [42, ...Array(surveyors.length).fill((165.55 - 42) / surveyors.length)],
-                rows: [['Surveyor Name', ...surveyors.map(s => ({ t: s.name || '', align: 'left' }))],
-                       ['Designation', ...surveyors.map(s => ({ t: s.desig || '', align: 'left' }))],
-                       ['NID Number', ...surveyors.map(s => ({ t: s.nid || '', align: 'left' }))],
-                       ['Contact Number', ...surveyors.map(s => ({ t: s.contact || '', align: 'left' }))]] });
+                rows: [[{ t: 'Surveyor Name', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.name || '', align: 'left' }))],
+                       [{ t: 'Designation', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.desig || '', align: 'left' }))],
+                       [{ t: 'NID Number', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.nid || '', align: 'left' }))],
+                       [{ t: 'Contact Number', bold: true, align: 'left' }, ...surveyors.map(s => ({ t: s.contact || '', align: 'left' }))]] });
         }
         const byLines = (fd.submitted_by_block ||
             'AMK Advisory Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: service@amkadvisory.com\nwww.amkadvisory.com\nContact: +88 01841-132714').split('\n');
         const toLines = (fd.submitted_to_block || '').split('\n');
         body += para('', { after: 2 }).repeat(6); // balance cover page whitespace
-        body += tableXml({ noBorder: true, size: 10, cols: [82.77, 82.78], rows: [
+        body += tableXml({ noBorder: true, size: 11, cols: [82.77, 82.78], rows: [
             [{ t: 'Submitted by:', bold: true, align: 'left' }, { t: 'Submitted to:', bold: true, align: 'left' }],
             [{ t: byLines.join('\n'), align: 'left' }, { t: toLines.join('\n'), align: 'left' }]] });
 

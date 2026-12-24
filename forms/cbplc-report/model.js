@@ -255,7 +255,7 @@ const CBPLCModel = (() => {
                     const cols = (cs.columns || []).filter(Boolean);
                     if (cols.length) {
                         const w = 165.55 / cols.length;
-                        out.push({ t: 'table', size: 9.5, cols: cols.map(() => w), header: cols,
+                        out.push({ t: 'table', size: 10, cols: cols.map(() => w), header: cols,
                             rows: (cs.rows || []).map(r => cols.map((_, i) => (r.cells || [])[i] || '')) });
                     }
                 } else if (cs.text) {
@@ -285,7 +285,7 @@ const CBPLCModel = (() => {
     const WORK_WEIGHTS = [37, 9, 7, 4, 8, 9, 6, 8, 6, 6];
     function workTable(sch) {
         const rows = (sch.rows && sch.rows.workFlat) || [];
-        return { t: 'table', size: 8.5,
+        return { t: 'table', size: 10,
             cols: [26, 15, 12, 12, 12, 17, 14, 13, 15, 14, 11, 0].map((w, i, a) => i === a.length - 1 ? 165.55 - a.slice(0, -1).reduce((s, x) => s + x, 0) : w),
             header: ['Floor', ...WORK_COLS, 'Work Completion (%)'],
             rows: rows.filter(r => r.floor).map(r => {
@@ -308,7 +308,7 @@ const CBPLCModel = (() => {
                     { t: fmt(c.pmv), bold: true }, { t: fmt(c.fsv), bold: true }]);
             c.mouzaRows.forEach(r => rows.push(['Mouza Value' + (r.desc ? ' (' + r.desc + ')' : ''),
                 fmt2(r.area), fmt(r.rate), fmt(r.value), '']));
-            return { t: 'table', size: 9.5, cols: [52, 30, 32, 28, 23.55],
+            return { t: 'table', size: 10, cols: [52, 30, 32, 28, 23.55],
                 header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal (BDT)',
                          'Land Present Market Value (BDT)', 'Forced Sale Value (BDT)'],
                 subheader: ['', 'a', 'b', 'c=a*b', 'd=' + (c.fsvPct / 100) + '*c'], rows };
@@ -326,7 +326,7 @@ const CBPLCModel = (() => {
                 fmt(c.depE), fmt(c.depF), '']);
             rows.push([{ t: 'Net Value of the Flat', bold: true, span: 5 }, { t: fmt(c.netE), bold: true },
                 { t: fmt(c.netF), bold: true }, { t: fmt(c.fsv), bold: true }]);
-            return { t: 'table', size: 8, cols: [27, 19, 21, 19, 15, 23, 21, 0].map((w, i, a) =>
+            return { t: 'table', size: 10, cols: [27, 19, 21, 19, 15, 23, 21, 0].map((w, i, a) =>
                     i === a.length - 1 ? 165.55 - a.slice(0, -1).reduce((s, x) => s + x, 0) : w),
                 header: ['Description', 'Flat Area as per Plan (Sft.)', 'Flat Area as per Physical Inspection (Sft.)',
                          'Present Rate per Sft. (BDT)', 'Work Completion (%)',
@@ -338,7 +338,7 @@ const CBPLCModel = (() => {
             fmt(c.buildingValue), fmt(c.pmv), fmt(c.fsv)]];
         if (c.mouzaRate || c.mouzaArea)
             rows.push(['Mouza Value', fmt2(c.mouzaArea || c.area), fmt(c.mouzaRate), fmt(c.mouzaValue), '', '', '']);
-        return { t: 'table', size: 9, cols: [32, 22, 24, 24, 22, 0, 0].map((w, i, a) =>
+        return { t: 'table', size: 10, cols: [32, 22, 24, 24, 22, 0, 0].map((w, i, a) =>
                 w || (165.55 - 32 - 22 - 24 - 24 - 22) / 2),
             header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal (BDT)',
                      'Land Present Market Value (BDT)', 'Building Present Market Value (BDT)',
@@ -453,7 +453,7 @@ const CBPLCModel = (() => {
             const unitRows = (sch.rows && sch.rows.unitInfo) || [];
             if (unitRows.length) {
                 const floors = ['Ground Floor','1st Floor','2nd Floor','3rd Floor','4th Floor','5th Floor','6th Floor','7th Floor','8th Floor','9th Floor'];
-                b.push({ t: 'table', size: 8, cols: [38, ...Array(10).fill(12.755)],
+                b.push({ t: 'table', size: 10, cols: [38, ...Array(10).fill(12.755)],
                     header: ['Particulars', ...floors],
                     rows: unitRows.filter(r => r.label).map(r => [r.label, ...floors.map((_, i) => r['f' + i] ?? '')]) });
             }
@@ -473,7 +473,7 @@ const CBPLCModel = (() => {
                 fmt(c.bDepG), fmt(c.bDepH)]);
             fvRows.push([{ t: 'Net Value of the Building', bold: true, span: 7 },
                 { t: fmt(c.bNetG), bold: true }, { t: fmt(c.bNetH), bold: true }]);
-            b.push({ t: 'table', size: 8, cols: [24, 17, 19, 20, 20, 20, 15, 0, 0].map((w, i, a) =>
+            b.push({ t: 'table', size: 9, cols: [24, 17, 19, 20, 20, 20, 15, 0, 0].map((w, i, a) =>
                     w || (165.55 - 24 - 17 - 19 - 20 - 20 - 20 - 15) / 2),
                 header: ['Floor', 'Area (Sft.) As per Plan', 'Area (Sft.) As per Physical Inspection',
                     'Present Construction Cost per Sft. (BDT)',
@@ -484,8 +484,8 @@ const CBPLCModel = (() => {
                     'Present Market Value (BDT) — As per Physical Inspection'],
                 subheader: ['', 'a', 'b', 'c', 'd=a*c', 'e=b*c', 'f', 'g=d*f', 'h=e*f'], rows: fvRows });
             b.push(P('*Note: 1. Building value has been considered based on Approved Plan and construction cost as per current market standards.',
-                { italic: true, size: 9.5, justify: true, after: 1 }));
-            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9.5, justify: true, after: 2 }));
+                { italic: true, size: 9, justify: true, after: 1 }));
+            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: 2 }));
         }
         b.push(...customSectionBlocks(sch, 'before-price'));
         b.push(H('Price Reference:'));
@@ -558,13 +558,13 @@ const CBPLCModel = (() => {
             if (sch.type === 'flat' && f.depreciation_note)
                 b.push(P('*Note: ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: 2 }));
             if (f.valuation_note)
-                b.push(P(f.valuation_note, { italic: true, size: 9.5, justify: true, after: 2 }));
+                b.push(P(f.valuation_note, { italic: true, size: 9, justify: true, after: 2 }));
         });
         if (schedules.length > 1) {
             const totalPmv = computed.reduce((s, c) => s + c.pmv, 0);
             const totalFsv = computed.reduce((s, c) => s + c.fsv, 0);
             b.push(P('Total Value of the Properties:', { bold: true, before: 4, after: 2.5 }));
-            b.push({ t: 'table', size: 9.5, cols: [85, 42, 38.55],
+            b.push({ t: 'table', size: 10, cols: [85, 42, 38.55],
                 header: ['Particulars', 'Present Market Value (BDT)', 'Forced Sale Value (BDT)'],
                 rows: [...schedules.map((sch, i) => [schedLabel(i) + (sch.title ? ' (' + sch.title + ')' : ''),
                         fmt(computed[i].pmv), fmt(computed[i].fsv)]),
@@ -593,7 +593,7 @@ const CBPLCModel = (() => {
                 rows.push([(i === 0 ? 'Encl:' : ''), (i + 1) + '. Annexure-' + ROMAN[i], ': ' + encl[i],
                     encl[i + 1] ? (i + 2) + '. Annexure-' + ROMAN[i + 1] : '',
                     encl[i + 1] ? ': ' + encl[i + 1] : '']);
-            b.push({ t: 'table', size: 9.5, cols: [14, 30, 52, 30, 39.55], header: null, rows, noBorder: true });
+            b.push({ t: 'table', size: 9, italic: true, cols: [14, 30, 52, 30, 39.55], header: null, rows, noBorder: true });
         }
         // ── Schedule details ──
         schedules.forEach(sch => b.push(...scheduleDetailBlocks(fd, sch)));
