@@ -1,0 +1,29 @@
+{
+  "appId": "com.amkadvisory.portal",
+  "appName": "AMK Advisory",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": false,
+      "backgroundColor": "#0d1b2a",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 15000,
+      "resetWhenUpdate": true
+    },
+    "LocalNotifications": {
+      "iconColor": "#c9a84c"
+    }
+  }
+}
