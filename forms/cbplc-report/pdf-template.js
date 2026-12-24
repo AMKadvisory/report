@@ -142,7 +142,7 @@ const CBPLCPDF = {
             function signatures(y, blk) {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
                 if (!signs.length) return y;
-                y = ensure(y, 30);
+                y = ensure(y, 24);
                 const colW = CW / Math.max(signs.length, 1);
                 signs.forEach((s, i) => {
                     const x = ML + i * colW;
@@ -154,10 +154,10 @@ const CBPLCPDF = {
                         } catch (e) { /* ignore */ }
                     }
                     setFont('normal', 10);
-                    doc.text(s.name || '', x, y + 18);
-                    doc.text(s.desig || '', x, y + 22.5);
+                    doc.text(s.name || '', x, y + 15);
+                    doc.text(s.desig || '', x, y + 19.5);
                 });
-                return y + 28;
+                return y + 24;
             }
 
             // ── Cover ──
@@ -207,7 +207,7 @@ const CBPLCPDF = {
             const blocks = M.buildBlocks(fd, totalPages);
             blocks.forEach(blk => {
                 if (blk.t === 'pagebreak') y = newPage();
-                else if (blk.t === 'para') y = para(ensure(y, 6), blk.text, blk);
+                else if (blk.t === 'para') y = para(ensure(y + (blk.before || 0), 6), blk.text, blk);
                 else if (blk.t === 'heading') {
                     y = ensure(y, 12);
                     y = para(y + 3.6, blk.text, { size: 11, bold: true, underline: true, after: 1.5 });

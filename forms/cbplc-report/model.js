@@ -563,7 +563,7 @@ const CBPLCModel = (() => {
         if (schedules.length > 1) {
             const totalPmv = computed.reduce((s, c) => s + c.pmv, 0);
             const totalFsv = computed.reduce((s, c) => s + c.fsv, 0);
-            b.push(P('Total Value of the Properties:', { bold: true, after: 1.5 }));
+            b.push(P('Total Value of the Properties:', { bold: true, before: 4, after: 2.5 }));
             b.push({ t: 'table', size: 9.5, cols: [85, 42, 38.55],
                 header: ['Particulars', 'Present Market Value (BDT)', 'Forced Sale Value (BDT)'],
                 rows: [...schedules.map((sch, i) => [schedLabel(i) + (sch.title ? ' (' + sch.title + ')' : ''),
