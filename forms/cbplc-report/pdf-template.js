@@ -142,7 +142,7 @@ const CBPLCPDF = {
             function signatures(y, blk) {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
                 if (!signs.length) return y;
-                y = ensure(y, 24);
+                y = ensure(y, 18);
                 const colW = CW / Math.max(signs.length, 1);
                 signs.forEach((s, i) => {
                     const x = ML + i * colW;
@@ -154,10 +154,10 @@ const CBPLCPDF = {
                         } catch (e) { /* ignore */ }
                     }
                     setFont('normal', 10);
-                    doc.text(s.name || '', x, y + 15);
-                    doc.text(s.desig || '', x, y + 19.5);
+                    doc.text(s.name || '', x, y + 11);
+                    doc.text(s.desig || '', x, y + 15.5);
                 });
-                return y + 24;
+                return y + 18;
             }
 
             // ── Cover ──
