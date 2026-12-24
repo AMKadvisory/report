@@ -16,7 +16,7 @@ const AMKAI = (() => {
             const out = {};
             Object.entries(obj).forEach(([k, v]) => {
                 if (drop.test(k)) return;
-                if (typeof v === 'string' && v.startsWith('data:image')) return;
+                if (k !== 'imageDataUrl' && typeof v === 'string' && v.startsWith('data:image')) return;
                 out[k] = sanitize(v);
             });
             return out;

@@ -588,15 +588,15 @@ const CBPLCModel = (() => {
         schedules.forEach(sch => {
             ANNEX[sch.type].forEach((title, i) => {
                 const list = (sch.photos || {})['ann' + (i + 1)];
-                if (Array.isArray(list) && list.length && !encl.includes(title)) encl.push(title);
+                if (Array.isArray(list) && list.length && !encl.some(e => e.title === title)) encl.push({ roman: ROMAN[i], title });
             });
         });
         if (encl.length) {
             const rows = [];
             for (let i = 0; i < encl.length; i += 2)
-                rows.push([(i === 0 ? 'Encl:' : ''), (i + 1) + '. Annexure-' + ROMAN[i], ': ' + encl[i],
-                    encl[i + 1] ? (i + 2) + '. Annexure-' + ROMAN[i + 1] : '',
-                    encl[i + 1] ? ': ' + encl[i + 1] : '']);
+                rows.push([(i === 0 ? 'Encl:' : ''), (i + 1) + '. Annexure-' + encl[i].roman, ': ' + encl[i].title,
+                    encl[i + 1] ? (i + 2) + '. Annexure-' + encl[i + 1].roman : '',
+                    encl[i + 1] ? ': ' + encl[i + 1].title : '']);
             b.push({ t: 'table', size: 9, italic: true, cols: [14, 30, 52, 30, 39.55], header: null, rows, noBorder: true });
         }
         // ── Schedule details ──
