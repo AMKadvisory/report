@@ -696,7 +696,7 @@ async function aiWrite(kind, fieldKey) {
     sch.fields[fieldKey] = res.text;
     renderSchedules(); setSaveStatus('unsaved');
     UI.showToast(res.source === 'ai' ? 'AI draft বসানো হয়েছে — check করে নাও'
-        : 'AI server চালু নেই, local draft বসানো হয়েছে — check করে নাও', 'success');
+        : 'Local draft বসানো হয়েছে। AI error: ' + (res.error || 'unknown'), res.source === 'ai' ? 'success' : 'error');
 }
 async function aiWriteLetter() {
     UI.showToast('AI লিখছে…', 'success', 2000);

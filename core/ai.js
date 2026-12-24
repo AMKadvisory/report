@@ -29,7 +29,12 @@ const AMKAI = (() => {
         const { data, error } = await db.functions.invoke('ai-assist', {
             body: { task, payload: sanitize(payload) }
         });
-        if (error) { available = false; throw new Error(error.message || 'AI function not deployed'); }
+        if (error) {
+            available = false;
+            let msg = error.message || 'AI function error';
+            try { const body = await error.context.json(); if (body && body.error) msg = body.error; } catch (_) {}
+            throw new Error(msg);
+        }
         if (data && data.error) { available = false; throw new Error(data.error); }
         available = true;
         return data;

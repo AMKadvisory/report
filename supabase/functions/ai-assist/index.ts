@@ -78,18 +78,26 @@ async function callAI(prompt: string, imageDataUrl?: string): Promise<string> {
       const m = /^data:(image\/\w+);base64,(.*)$/.exec(imageDataUrl);
       if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
     }
-    const mName = model || "gemini-2.0-flash";
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${gemini}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts }] }),
-      },
-    );
-    const d = await r.json();
-    if (!r.ok) throw new Error(d?.error?.message || "Gemini API error");
-    return (d.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
+    const models = model ? [model] : ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
+    let lastErr = "";
+    for (const mName of models) {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${gemini}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }] }),
+        },
+      );
+      const d = await r.json();
+      if (r.ok) {
+        return (d.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
+      }
+      lastErr = `${mName}: ${d?.error?.message || r.status}`;
+      console.error("Gemini error", lastErr);
+      if (r.status !== 404 && r.status !== 400) break;
+    }
+    throw new Error("Gemini API error — " + lastErr);
   }
 
   throw new Error("No AI API key set. Run: supabase secrets set ANTHROPIC_API_KEY=... (or OPENAI_API_KEY / GEMINI_API_KEY)");
@@ -164,6 +172,7 @@ Deno.serve(async (req) => {
 
     return json({ error: "Unknown task: " + task }, 400);
   } catch (e) {
+    console.error("ai-assist error:", (e as Error).message);
     return json({ error: (e as Error).message }, 500);
   }
 });
