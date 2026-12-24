@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
 
     if (task === "write") {
       const text = await callAI(
-        `${payload.instruction}\n\nReport data (JSON):\n${JSON.stringify(payload.context).slice(0, 12000)}`,
+        `${payload.instruction} Output ONLY the section text itself — no preamble, no headings, no explanation.\n\nReport data (JSON):\n${JSON.stringify(payload.context).slice(0, 12000)}`,
       );
       return json({ text });
     }
