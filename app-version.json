@@ -1,1 +1,10 @@
-{"versionCode": 23, "versionName": "2.3", "apkUrl": "https://github.com/AMKadvisory/report/releases/download/v2.3/AMK-Advisory.apk"}
+{
+  "versionCode": 108,
+  "versionName": "2.8",
+  "apkUrl": "https://github.com/AMKadvisory/report/releases/download/v2.8/AMK-Advisory.apk",
+  "minNativeCode": 108,
+  "notes": "Add files via upload",
+  "webVersion": "w8-35d3267",
+  "webUrl": "https://github.com/AMKadvisory/report/releases/download/web-latest/web-w8-35d3267.zip",
+  "updatedAt": "2026-12-27T07:37:04.668Z"
+}
