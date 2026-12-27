@@ -411,7 +411,7 @@ const LBFLLandModel = (() => {
         }
 
         // ── Annexures ──
-        const head = (i) => ({ t: 'annexhead', roman: ROMAN[i], title: ANNEX[i] });
+        const head = (i) => ({ t: 'annexhead', roman: ROMAN[i], title: ANNEX[i] });   // sample: 2 blank lines above, 1 below
         const acLines = () => [P('A/C: ' + val(fd, 'reference_account_name'), { size: 11, after: 0 }),
             P('At Mouza- ' + val(fd, 'mouza') + ', P.S- ' + val(fd, 'thana') + ', District- ' + val(fd, 'district'),
               { size: 11, after: 11 })];
@@ -431,7 +431,7 @@ const LBFLLandModel = (() => {
                 rows.forEach((row, r) => {
                     if (r && r % 2 === 0) b.push({ t: 'pagebreak' });
                     if (r % 2 === 0) b.push(head(i));
-                    b.push({ t: 'photorow', items: row });
+                    b.push({ t: 'photorow', items: row, after: r % 2 === 0 ? 36 : 0 });
                 });
             } else if (title === 'Hand Sketch Map' || title === 'Mouza Map' ||
                        title === 'SRO Mouza Value' || title.startsWith('Status')) {
@@ -442,7 +442,7 @@ const LBFLLandModel = (() => {
                         b.push(P('Location Map of the Property', { size: 11, after: 0 }));
                         acLines().forEach(x => b.push(x));
                     } else if (title === 'Mouza Map') acLines().forEach(x => b.push(x));
-                    b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.map, fit: 'contain', caption: p.caption || '' }] });
+                    b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.map, fit: 'fill', caption: p.caption || '' }] });
                     if (k === list.length - 1) {
                         if (title === 'Hand Sketch Map' && fd.ann_sketch_caption) b.push(cap(fd.ann_sketch_caption));
                         if (title === 'Mouza Map' && fd.ann_mouza_caption) b.push(cap(fd.ann_mouza_caption));
@@ -459,11 +459,11 @@ const LBFLLandModel = (() => {
                         b.push(head(i));
                         if (fd.ann_coordinate) b.push(P('Location Co-ordinate: ' + fd.ann_coordinate, { size: 11, after: 11 }));
                     }
-                    b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.photo, fit: 'contain', caption: p.caption || '' }] });
+                    b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: list.length === 1 ? BOX.map : BOX.photo, fit: 'fill', caption: p.caption || '' }], after: k % 2 === 0 ? 12 : 0 });
                 });
             } else if (qr) {
                 b.push(head(i));
-                list.forEach(p => b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.qr, fit: 'contain', caption: p.caption || '' }] }));
+                list.forEach(p => b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.qr, fit: 'fill', caption: p.caption || '' }] }));
                 if (title === 'QR Code for Map of the Property') {
                     b.push(P('Instructions for use:', { size: 11, bold: true, after: 2 }));
                     b.push({ t: 'numlist', bullet: true, italic: true, items: ['Download & install any QR Code scanner/reader.',
@@ -471,7 +471,7 @@ const LBFLLandModel = (() => {
                 }
             } else {
                 b.push(head(i));
-                list.forEach(p => b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.photo, fit: 'contain', caption: p.caption || '' }] }));
+                list.forEach(p => b.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.map, fit: 'fill', caption: p.caption || '' }] }));
             }
         });
         return b;
@@ -489,14 +489,16 @@ const LBFLLandModel = (() => {
             im.src = p.dataUrl;
         }) : null));
     }
-    // fit a picture into a box: 'cover' = crop to the box (photos, like the
-    // hand-made report), 'contain' = keep whole picture (maps, QR, SRO sheet)
+    // fit a picture into a box: 'cover' = crop to the box (Annexure-I photos),
+    // 'fill' = exactly the box size (maps 6.23"×7", Google map 6.23"×4", QR 2"×2"),
+    // 'contain' = keep whole picture inside the box
     async function fitImage(src, boxW, boxH, fit) {
         const im = await new Promise(res => {
             const x = new Image(); x.onload = () => res(x); x.onerror = () => res(null); x.src = src;
         });
         if (!im || !im.naturalWidth) return { src, w: boxW, h: boxH };
         const iw = im.naturalWidth, ih = im.naturalHeight, boxR = boxW / boxH, r = iw / ih;
+        if (fit === 'fill') return { src, w: boxW, h: boxH };   // exact box (hand-made report)
         if (fit !== 'cover') {
             const s = Math.min(boxW / iw, boxH / ih);
             return { src, w: iw * s, h: ih * s };

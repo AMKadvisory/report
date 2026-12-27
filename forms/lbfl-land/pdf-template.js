@@ -158,29 +158,35 @@ const LBFLLandPDF = {
                            { t: ':', bold: blk.bold, align: 'left' },
                            { t: r[1] ?? '', bold: blk.bold || blk.valueBold, align: 'left' }]) });
             }
-            function addImg(src, x, y, w, h) {
+            // picture + thin border (0.75pt, 50% grey; cover photo black) as in the hand-made report
+            function addImg(src, x, y, w, h, border) {
                 try { doc.addImage(src, 'JPEG', x, y, w, h); }
                 catch (e) { try { doc.addImage(src, x, y, w, h); } catch (e2) { /* skip bad image */ } }
+                if (border !== 'none') {
+                    const c = border === 'black' ? [0, 0, 0] : [128, 128, 128];
+                    doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(0.26); doc.rect(x, y, w, h);
+                }
             }
-            function photoRow(y, items) {
+            function photoRow(y, items, after) {
                 const fits = items.map(it => fitCache.get(it.src.length + ':' + it.src.slice(-40) + it.box[0] + it.box[1] + it.fit)
                     || { src: it.src, w: it.box[0], h: it.box[1] });
                 const hasCap = items.some(i => i.caption);
                 const hMax = Math.max(...fits.map(f => f.h));
                 y = ensure(y - lineH(10) * 0.75, hMax + (hasCap ? 9 : 4));
-                const colW = CW / items.length;
+                // two portrait photos: 3" each from the left margin, 1/3" gap
+                const pos = items.length === 1 ? [{ x: ML + (CW - fits[0].w) / 2, w: fits[0].w }]
+                    : [{ x: ML, w: fits[0].w }, { x: ML + fits[0].w + 8.47, w: fits[1].w }];
                 items.forEach((it, k) => {
                     const f = fits[k];
-                    const x = ML + k * colW + (colW - f.w) / 2;
-                    addImg(f.src, x, y, f.w, f.h);
-                    if (it.caption) {
-                        let cy = y + hMax + 1.4 + lineH(11) * 0.78;
-                        wrap(it.caption, colW - 2, 11, 'normal').forEach(l => {
-                            setFont('normal', 11); doc.text(l, ML + k * colW + colW / 2, cy, { align: 'center' }); cy += lineH(11);
+                    addImg(f.src, pos[k].x, y, f.w, f.h);
+                    if (it.caption) {                       // caption always under the picture
+                        let cy = y + hMax + pt(5) + lineH(11) * 0.78;
+                        wrap(it.caption, pos[k].w, 11, 'normal').forEach(l => {
+                            setFont('normal', 11); doc.text(l, pos[k].x + pos[k].w / 2, cy, { align: 'center' }); cy += lineH(11);
                         });
                     }
                 });
-                return y + hMax + 1.4 + (hasCap ? lineH(11) : 0) + pt(11) + lineH(10) * 0.75;
+                return y + hMax + pt(5) + lineH(11) + pt(after ?? 11) + lineH(10) * 0.75;
             }
             function signatures(y, blk) {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
@@ -191,7 +197,7 @@ const LBFLLandPDF = {
                     const x = ML + i * colW;
                     if (s.img) {
                         const f = fitCache.get(s.img.length + ':' + s.img.slice(-40) + 38 + 14 + 'contain');
-                        if (f) addImg(f.src, x, y, f.w, f.h);
+                        if (f) addImg(f.src, x, y, f.w, f.h, 'none');
                     }
                     doc.setDrawColor(INK[0], INK[1], INK[2]); doc.setLineWidth(0.3);
                     doc.line(x, y + 13.5, x + 36, y + 13.5);
@@ -208,7 +214,7 @@ const LBFLLandPDF = {
             setFont('bold', 20);
             doc.text('INSPECTION, SURVEY & VALUATION REPORT', ML + CW / 2, y, { align: 'center' });
             y += 14;
-            if (cover) addImg(cover.src, ML + (CW - cover.w) / 2, y, cover.w, cover.h);
+            if (cover) addImg(cover.src, ML + (CW - cover.w) / 2, y, cover.w, cover.h, 'black');
             y += 101.6 + 16;
             y = kv(y, { labelW: 52.2, size: 11, labelBold: true, valueBold: true, noBorder: true, center: true, gap: 0, rows: [
                 ['Reference Account Name', fd.reference_account_name || ''],
@@ -250,16 +256,17 @@ const LBFLLandPDF = {
                 }
                 else if (blk.t === 'kv') y = kv(y - lineH(10) * 0.75, blk);
                 else if (blk.t === 'table') y = drawTable(y - lineH(10) * 0.75, blk);
-                else if (blk.t === 'photorow') y = photoRow(y, blk.items);
+                else if (blk.t === 'photorow') y = photoRow(y, blk.items, blk.after);
                 else if (blk.t === 'signatures') y = signatures(y, blk);
                 else if (blk.t === 'annexhead') {
+                    y += pt(24);                            // 2 blank lines above (sample)
                     setFont('bolditalic', 11);
                     const a = 'Annexure-' + blk.roman;
                     doc.text(a, ML, y);
                     const aw = doc.getTextWidth(a);
                     underline(ML, y, aw, 11);
                     doc.text(': ' + blk.title, ML + aw, y);
-                    y += lineH(11) + pt(11);
+                    y += lineH(11) + pt(21);
                 }
                 else if (blk.t === 'numlist') {
                     blk.items.forEach((item, k) => {

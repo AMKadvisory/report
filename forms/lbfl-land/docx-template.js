@@ -66,7 +66,8 @@ const LBFLLandDocx = (() => {
         return '<w:pPr>' + x + '</w:pPr>';
     }
     const para = (text, o) => '<w:p>' + pPr(o) + runs(text, o) + '</w:p>';
-    const pageBreak = () => '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
+    const pageBreak = () => '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' +
+        '<w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:br w:type="page"/></w:r></w:p>';
     const gapPara = pt => pt > 0 ? '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="' + PT(pt) +
         '" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:t></w:t></w:r></w:p>' : '';
 
@@ -151,7 +152,8 @@ const LBFLLandDocx = (() => {
             imageRels.push({ id, target: 'media/' + name });
             return id;
         }
-        function drawing(dataUrl, wmm, hmm) {
+        // picture border as in the hand-made report: 0.75pt, 50% grey (cover photo: black)
+        function drawing(dataUrl, wmm, hmm, borderColor) {
             const id = addImage(dataUrl);
             if (!id) return '';
             const cx = EMU(wmm), cy = EMU(hmm);
@@ -165,31 +167,37 @@ const LBFLLandDocx = (() => {
                 '<pic:nvPicPr><pic:cNvPr id="' + imgSeq + '" name="' + imgSeq + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
                 '<pic:blipFill><a:blip r:embed="' + id + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
                 '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>' +
-                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>' +
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+                (borderColor === 'none' ? '' : '<a:ln w="9525"><a:solidFill><a:srgbClr val="' + (borderColor || '808080') + '"/></a:solidFill></a:ln>') +
+                '</pic:spPr></pic:pic>' +
                 '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
         }
         async function fitted(item) {
             const [bw, bh] = item.box;
             return model.fitImage(item.src, bw, bh, item.fit);
         }
-        // one row of pictures with captions under each picture
-        async function photoRowXml(items) {
+        // one row of pictures, caption always UNDER each picture.
+        // Spacing from the hand-made report: caption ~8pt under the photo,
+        // ~36pt gap before the 2nd photo of an Annexure-I page.
+        async function photoRowXml(items, after) {
             const fit = await Promise.all(items.map(fitted));
+            const gapAfter = after ?? 11;
             if (items.length === 1) {
                 const f = fit[0];
-                let x = '<w:p>' + pPr({ align: 'center', after: 4, keepNext: !!items[0].caption }) + drawing(f.src, f.w, f.h) + '</w:p>';
-                x += items[0].caption ? para(items[0].caption, { size: 11, align: 'center', after: 11 }) : gapPara(11);
+                let x = '<w:p>' + pPr({ align: 'center', after: 5, keepNext: true }) + drawing(f.src, f.w, f.h) + '</w:p>';
+                x += para(items[0].caption || '', { size: 11, align: 'center', after: gapAfter });
                 return x;
             }
-            // side by side (two portrait photos): borderless 2-column table
-            const colW = CW / items.length;
-            const cells = items.map((it, k) => '<w:tc><w:tcPr><w:tcW w:w="' + TW(colW) + '" w:type="dxa"/></w:tcPr>' +
-                '<w:p>' + pPr({ align: 'center', after: 4 }) + drawing(fit[k].src, fit[k].w, fit[k].h) + '</w:p>' +
-                para(it.caption || '', { size: 11, align: 'center' }) + '</w:tc>').join('');
+            // two portrait photos side by side: 3" each, 1/3" gap, starting at the left margin
+            const gap = 8.47, w1 = fit[0].w + gap, w2 = CW - w1;
+            const cell = (k, w, right) => '<w:tc><w:tcPr><w:tcW w:w="' + TW(w) + '" w:type="dxa"/></w:tcPr>' +
+                '<w:p>' + pPr({ after: 5 }) + drawing(fit[k].src, fit[k].w, fit[k].h) + '</w:p>' +
+                para(items[k].caption || '', { size: 11, align: 'center', indentRight: right }) + '</w:tc>';
             return '<w:tbl><w:tblPr><w:tblW w:w="' + TW(CW) + '" w:type="dxa"/>' + bordersXml(true) +
-                '<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
-                items.map(() => '<w:gridCol w:w="' + TW(colW) + '"/>').join('') + '</w:tblGrid>' +
-                '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + cells + '</w:tr></w:tbl>' + gapPara(11);
+                '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>' +
+                '</w:tblPr><w:tblGrid><w:gridCol w:w="' + TW(w1) + '"/><w:gridCol w:w="' + TW(w2) + '"/></w:tblGrid>' +
+                '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + cell(0, w1, gap) + cell(1, w2, Math.max(0, w2 - fit[1].w)) +
+                '</w:tr></w:tbl>' + gapPara(gapAfter);
         }
 
         let body = '';
@@ -199,7 +207,7 @@ const LBFLLandDocx = (() => {
         const cover = model.coverPhoto(fd);
         if (cover) {
             const f = await model.fitImage(cover, 158.2, 101.6, 'cover');
-            body += '<w:p>' + pPr({ align: 'center', before: 40, after: 0 }) + drawing(f.src, f.w, f.h) + '</w:p>';
+            body += '<w:p>' + pPr({ align: 'center', before: 40, after: 0 }) + drawing(f.src, f.w, f.h, '000000') + '</w:p>';
         } else body += gapPara(330);
         body += gapPara(46);
         body += kvXml({ size: 11, labelBold: true, valueBold: true, noBorder: true, center: true, labelW: 52.2, gap: 70,
@@ -239,11 +247,11 @@ const LBFLLandDocx = (() => {
                 body += gapPara(12);
             }
             else if (blk.t === 'annexhead') {
-                body += '<w:p>' + pPr({ after: 11, keepNext: true }) +
+                body += gapPara(24) + '<w:p>' + pPr({ after: 21, keepNext: true }) +
                     run('Annexure-' + blk.roman, { size: 11, bold: true, italic: true, underline: true }) +
                     run(': ' + blk.title, { size: 11, bold: true, italic: true }) + '</w:p>';
             }
-            else if (blk.t === 'photorow') body += await photoRowXml(blk.items);
+            else if (blk.t === 'photorow') body += await photoRowXml(blk.items, blk.after);
             else if (blk.t === 'signatures') {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
                 if (signs.length) {
@@ -253,7 +261,7 @@ const LBFLLandDocx = (() => {
                         let cell = '';
                         if (s.img) {
                             const f = await model.fitImage(s.img, 38, 14, 'contain');
-                            cell += '<w:p>' + pPr({}) + drawing(f.src, f.w, f.h) + '</w:p>';
+                            cell += '<w:p>' + pPr({}) + drawing(f.src, f.w, f.h, 'none') + '</w:p>';
                         } else cell += gapPara(34);
                         // signature line (3.6 cm) above the name, as in the hand-made report
                         cell += para(s.name || '', { border: true, indentRight: Math.max(0, colW - 40) }) +
