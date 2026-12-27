@@ -329,13 +329,13 @@ async function qaCheck() {
     const session = await Auth.requireAuth();
     if (!session) return;
     currentUserId = session.user.id;
+    buildForm();
     const byBlock = document.querySelector('[data-field="submitted_by_block"]');
     if (!byBlock.value) byBlock.value =
         'AMK Associates Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: amkassociatesbd@gmail.com\nwww.amkadvisory.com';
     const toBlock = document.querySelector('[data-field="submitted_to_block"]');
     if (!toBlock.value) toBlock.value =
         'Mr. Azizur Rahman\nSenior Officer\nHome Loan Department\nRetail Financial Services Division\nLankabangla Finance PLC.';
-    buildForm();
     if (currentSubmissionId) {
         const sub = await DB.getSubmission(currentSubmissionId);
         if (sub && sub.form_data) fillFormData(sub.form_data);
