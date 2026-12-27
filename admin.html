@@ -484,7 +484,7 @@ const Admin = {
                 <td>${date}</td>
                 <td>
                     <div class="action-buttons">
-                        <a href="${formUrl}?id=${sub.id}&admin=true" class="btn btn-sm btn-outline">Edit</a>
+                        <a href="${formUrl}${formUrl.includes('?') ? '&' : '?'}id=${sub.id}&admin=true" class="btn btn-sm btn-outline">Edit</a>
                         <button class="btn btn-sm btn-primary" onclick="Admin.downloadReport('${sub.id}','${section}')">PDF</button>
                         ${(section === 'cbplc-report' || section === 'lbfl-lb' || section === 'lbfl-land') ? `<button class="btn btn-sm btn-outline" onclick="Admin.downloadDOCXReport('${sub.id}','${section}')">DOCX</button>` : ''}
                         ${reviewedBtn}

@@ -191,7 +191,12 @@ function valuationHtml() {
     return h;
 }
 function annexHtml() {
-    return M.ANNEX.map((t, i) => `
+    return `
+        <div class="row-editor"><strong>Cover Photo (page 1, front view of the property)</strong>
+            <div class="form-hint" style="font-size:12px;color:#666;">Na dile Annexure-I er 1st photo cover e jabe.</div>
+            <div id="photos-cover" style="margin:10px 0;"></div>
+            <input type="file" accept="image/*" onchange="photos.cover=[];addPhotos('cover', this)">
+        </div>` + M.ANNEX.map((t, i) => `
         <div class="row-editor"><strong>Annexure-${M.ROMAN[i]}: ${t}</strong>
             <div id="photos-ann${i+1}" style="margin:10px 0;"></div>
             <input type="file" accept="image/*" multiple onchange="addPhotos('ann${i+1}', this)">
@@ -221,6 +226,12 @@ function renderBuildingRows() {
 }
 function addBuildingRow() { buildingRows.push({name:'',area:'',cost:'',pct:'100',value:''}); renderBuildingRows(); }
 function renderPhotos() {
+    const cv = document.getElementById('photos-cover');
+    if (cv) cv.innerHTML = (photos.cover || []).map((p, j) => `
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+                <img src="${p.dataUrl}" style="width:90px;height:64px;object-fit:cover;border-radius:8px;">
+                <button class="btn btn-sm btn-danger" onclick="photos.cover.splice(${j},1);renderPhotos();markUnsaved()">✕</button>
+            </div>`).join('');
     M.ANNEX.forEach((t, i) => {
         const el = document.getElementById('photos-ann' + (i + 1)); if (!el) return;
         el.innerHTML = (photos['ann' + (i + 1)] || []).map((p, j) => `
@@ -250,7 +261,8 @@ function addPhotos(key, input) {
                 const cv = document.createElement('canvas');
                 cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
                 cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-                (photos[key] = photos[key] || []).push({ dataUrl: cv.toDataURL('image/jpeg', 0.82), caption: '' });
+                (photos[key] = photos[key] || []).push({ dataUrl: cv.toDataURL('image/jpeg', 0.82), caption: '',
+                    _w: cv.width, _h: cv.height });
                 renderPhotos(); markUnsaved();
             };
             img.onerror = () => { (photos[key] = photos[key] || []).push({ dataUrl: reader.result, caption: '' });

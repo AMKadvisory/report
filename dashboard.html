@@ -479,7 +479,7 @@ function renderTable(section, list, statusFilter) {
                   : isUCBFlat    ? 'ucb-flat-form.html'
                   : isLBFL       ? 'lbfl-flat-form.html'
                   : isCBPLCReport ? 'cbplc-report-form.html'
-                  : isLBFLLand   ? 'lbfl-land-form.html?type=land'
+                  : isLBFLLand   ? (section === 'lbfl-land' ? 'lbfl-land-form.html?type=land' : 'lbfl-land-form.html')
                   : (section === 'cbplc') ? 'cbplc-vehicle.html'
                   : isVehicle    ? 'form.html'
                   : 'property-form.html';
@@ -532,7 +532,7 @@ function renderTable(section, list, statusFilter) {
             : '';
 
         const actionBtn = sub.status === 'draft'
-            ? `<a href="${formUrl}?id=${sub.id}" class="btn btn-sm btn-outline">Continue</a>`
+            ? `<a href="${formUrl}${formUrl.includes('?') ? '&' : '?'}id=${sub.id}" class="btn btn-sm btn-outline">Continue</a>`
             : `<button class="btn btn-sm btn-outline" disabled title="Submitted reports cannot be edited" style="opacity:0.5;cursor:not-allowed;">View</button>`;
 
         return `<tr>
