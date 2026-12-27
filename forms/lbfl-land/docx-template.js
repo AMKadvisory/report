@@ -81,16 +81,18 @@ const LBFLLandDocx = (() => {
         const cols = blk.cols;
         const grid = cols.map(w => '<w:gridCol w:w="' + TW(w) + '"/>').join('');
         const sz = blk.size || 10;
-        const cellXml = (cell, widthMm, isHeader, startIdx) => {
+        let keepRow = false;   // small tables stay on one page (keep-with-next on every row but the last)
+        const cellXml = (cell, widthMm, isHeader, startIdx, vm) => {
             const isObj = typeof cell === 'object' && cell !== null;
             const text = String(isObj ? (cell.t ?? '') : (cell ?? ''));
             const span = isObj && cell.span ? cell.span : 1;
             const align = (isObj && cell.align) || (startIdx === 0 && !isHeader ? 'left' : 'center');
             const bold = isHeader || (isObj && cell.bold);
             const o = { size: sz, bold, italic: blk.italic, align: align === 'left' ? undefined : align,
-                        justify: isObj && cell.justify };
+                        justify: isObj && cell.justify, keepNext: keepRow };
             let tcPr = '<w:tcW w:w="' + TW(widthMm) + '" w:type="dxa"/>';
             if (span > 1) tcPr += '<w:gridSpan w:val="' + span + '"/>';
+            if (vm) tcPr += '<w:vMerge' + (vm === 'restart' ? ' w:val="restart"' : '') + '/>';
             tcPr += '<w:vAlign w:val="' + (isHeader ? 'center' : 'top') + '"/>';
             let inner;
             if (isObj && cell.bu) {   // first line bold+underlined (Foundation / Ground Floor …)
@@ -100,19 +102,30 @@ const LBFLLandDocx = (() => {
             } else inner = para(text, o);
             return '<w:tc><w:tcPr>' + tcPr + '</w:tcPr>' + inner + '</w:tc>';
         };
-        const rowXml = (cells, isHeader) => {
+        const cellTxt = c => String(typeof c === 'object' && c !== null ? (c.t ?? '') : (c ?? ''));
+        const rowXml = (cells, isHeader, vm) => {
             let ci = 0, out = '';
-            cells.forEach(c => {
+            cells.forEach((c, k) => {
                 const span = (typeof c === 'object' && c && c.span) || 1;
                 const w = cols.slice(ci, ci + span).reduce((a, x) => a + x, 0);
-                out += cellXml(c, w, isHeader, ci);
+                out += cellXml(vm === 'continue' && k === 0 ? '' : c, w, isHeader, ci, k === 0 ? vm : null);
                 ci += span;
             });
             return '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + out + '</w:tr>';
         };
         let rows = '';
-        if (blk.header) rows += rowXml(blk.header, true);
-        (blk.rows || []).forEach(r => { rows += rowXml(r, false); });
+        // small tables stay on one page: keep-with-next on every row but the last
+        const nRows = (blk.rows || []).length, small = nRows + (blk.header ? 1 : 0) <= 14;
+        keepRow = small && nRows > 0;
+        if (blk.header && blk.subheader && cellTxt(blk.subheader[0]) === '') {
+            // first header cell ("Description"/"Floor") spans header + letter row
+            rows += rowXml(blk.header, true, 'restart');
+            rows += rowXml(blk.subheader, true, 'continue');
+        } else {
+            if (blk.header) rows += rowXml(blk.header, true);
+            if (blk.subheader) rows += rowXml(blk.subheader, true);
+        }
+        (blk.rows || []).forEach((r, k) => { keepRow = small && k < nRows - 1; rows += rowXml(r, false); });
         const total = cols.reduce((a, x) => a + x, 0);
         return '<w:tbl><w:tblPr><w:tblW w:w="' + TW(total) + '" w:type="dxa"/>' +
             (blk.center ? '<w:jc w:val="center"/>' : '') +

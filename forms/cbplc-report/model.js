@@ -31,7 +31,7 @@ const CBPLCModel = (() => {
         return w[n] || String(n);
     };
     const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
-    const schedLabel = i => 'Schedule-' + String.fromCharCode(65 + i); // A, B, C…
+    const schedLabel = i => 'Schedule-' + (i + 1); // Schedule-1, Schedule-2 (hand-made reports)
 
     // ── Field schemas (form UI + report tables share these) ──
     const F = (key, label, type) => ({ key, label, type: type || 'text' });
@@ -199,11 +199,14 @@ const CBPLCModel = (() => {
     //         {t:'pagebreak'} {t:'images',photos:[{dataUrl,caption}],perPage}
     //         {t:'bullets',items:[..]} {t:'signatures',signs:[{name,desig,img}]}
     //         {t:'cover',...} handled by renderers via fd directly.
+    // spacing values (before/after) are in POINTS (renderers convert)
     const P = (text, o) => Object.assign({ t: 'para', text: text ?? '' }, o || {});
+    // lettered section heading "A. Particulars of Account:" — letter is
+    // assigned in buildBlocks so it runs on across schedules (A … S)
     const H = text => ({ t: 'heading', text });
 
     function kvBlock(fields, values) {
-        return { t: 'kv', rows: fields.map(fld => [fld.label, (values || {})[fld.key] ?? '']) };
+        return { t: 'kv', labelW: 58, rows: fields.map(fld => [fld.label, (values || {})[fld.key] ?? '']) };
     }
     // Chowhoddi blocks: repeatable (2-3 times when needed), each with
     // an optional custom title. Falls back to legacy single fields.
@@ -225,17 +228,18 @@ const CBPLCModel = (() => {
         const rows = block.rows || {};
         if (flatChow) {
             return { t: 'table', cols: [30, 75, 60.55], header: ['Direction', 'Present Chowhoddi', 'Demarcation'],
-                rows: dirs.map(d => [d, (rows[d] || {}).present || '', (rows[d] || {}).demarcation || '']) };
+                rows: dirs.map(d => [{ t: d, bold: true, align: 'left' }, { t: (rows[d] || {}).present || '', align: 'left' }, { t: (rows[d] || {}).demarcation || '', align: 'left' }]) };
         }
-        return { t: 'table', cols: [24, 38, 38, 33, 32.55],
-            header: ['Direction', sch.type === 'flat' ? 'Chowhoddi as Per Deed' : 'Chowhoddi in Deed', 'Present Chowhoddi', 'Demarcation', 'Access Road'],
+        const L = v => ({ t: v || '', align: 'left' });
+        return { t: 'table', cols: [19, 45, 36.2, 33, 32.35],
+            header: ['Direction', 'Chowhoddi as per Deed', 'Present Chowhoddi', 'Demarcation', 'Access Road'],
             rows: dirs.map(d => { const r = rows[d] || {};
-                return [d, r.deed || '', r.present || '', r.demarcation || '', r.road || '']; }) };
+                return [{ t: d, bold: true, align: 'left' }, L(r.deed), L(r.present), L(r.demarcation), L(r.road)]; }) };
     }
     function chowSectionBlocks(sch, flatChow) {
         const out = [];
         chowBlocksOf(sch, flatChow).forEach(block => {
-            if (block.title) out.push(P(block.title, { size: 11, bold: true, underline: true, before: 4, after: 2.5 }));
+            if (block.title) out.push(P(block.title, { size: 10, bold: true, after: 4 }));
             out.push(chowTable(sch, block, flatChow));
         });
         return out;
@@ -259,7 +263,7 @@ const CBPLCModel = (() => {
                             rows: (cs.rows || []).map(r => cols.map((_, i) => (r.cells || [])[i] || '')) });
                     }
                 } else if (cs.text) {
-                    out.push(P(cs.text, { justify: true, after: 2 }));
+                    out.push(P(cs.text, { justify: true, after: 12 }));
                 }
             });
         return out;
@@ -285,8 +289,9 @@ const CBPLCModel = (() => {
     const WORK_WEIGHTS = [37, 9, 7, 4, 8, 9, 6, 8, 6, 6];
     function workTable(sch) {
         const rows = (sch.rows && sch.rows.workFlat) || [];
-        return { t: 'table', size: 10,
-            cols: [26, 15, 12, 12, 12, 17, 14, 13, 15, 14, 11, 0].map((w, i, a) => i === a.length - 1 ? 165.55 - a.slice(0, -1).reduce((s, x) => s + x, 0) : w),
+        // widths sum to the text width (last column was ~4.5 mm before → tall header)
+        return { t: 'table', size: 9,
+            cols: [21, 14.5, 11, 11, 11, 16, 14, 12.5, 14, 14, 11, 0].map((w, i, a) => i === a.length - 1 ? 165.55 - a.slice(0, -1).reduce((s, x) => s + x, 0) : w),
             header: ['Floor', ...WORK_COLS, 'Work Completion (%)'],
             rows: rows.filter(r => r.floor).map(r => {
                 const vals = WORK_COLS.map((c, i) => r['w' + i] ?? '');
@@ -299,19 +304,25 @@ const CBPLCModel = (() => {
     // Valuation summary table for one schedule (letter + breakdown)
     function valuationTable(sch, c) {
         const f = sch.fields || {};
+        const fsvHead = 'Forced Sale Value (' + (c.fsvPct === 80 ? '20% less to Present Market Value'
+            : c.fsvPct + '% of Present Market Value') + ')';
         if (sch.type === 'land') {
-            const rows = c.landRows.map(r => [r.desc, fmt2(r.area), fmt(r.rate), fmt(r.value),
-                fmt(Math.round(r.value * c.fsvPct / 100))]);
+            // hand-made reports (Shawon Cha / AMK-1576): Land rows, then "Mouza Value" rows
+            const rows = c.landRows.map(r => [{ t: r.desc || 'Land', align: 'left' }, fmt2(r.area), fmt(r.rate),
+                { t: fmt(r.value), bold: true }, fmt(Math.round(r.value * c.fsvPct / 100))]);
             if (c.landRows.length > 1)
-                rows.push([{ t: 'Total Area' + (sch.title ? ' (' + schedLabel(sch._i) + ')' : ''), bold: true },
+                rows.push([{ t: 'Total', bold: true, align: 'left' },
                     { t: fmt2(c.landRows.reduce((s, r) => s + r.area, 0)), bold: true }, '',
                     { t: fmt(c.pmv), bold: true }, { t: fmt(c.fsv), bold: true }]);
-            c.mouzaRows.forEach(r => rows.push(['Mouza Value' + (r.desc && !/mouza value/i.test(r.desc) ? ' (' + r.desc + ')' : ''),
-                fmt2(r.area), fmt(r.rate), fmt(r.value), '']));
-            return { t: 'table', size: 10, cols: [52, 30, 32, 28, 23.55],
-                header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal (BDT)',
-                         'Land Present Market Value (BDT)', 'Forced Sale Value (BDT)'],
-                subheader: ['', 'a', 'b', 'c=a*b', 'd=' + (c.fsvPct / 100) + '*c'], rows };
+            const named = c.mouzaRows.filter(r => r.desc && !/^mouza value$/i.test(r.desc.trim()));
+            if (named.length) {
+                rows.push([{ t: 'Mouza Value', bold: true, span: 5, align: 'left' }]);
+                c.mouzaRows.forEach(r => rows.push([{ t: r.desc || 'Mouza Value', align: 'left' }, fmt2(r.area), fmt(r.rate), fmt(r.value), '']));
+            } else c.mouzaRows.forEach(r => rows.push([{ t: 'Mouza Value', align: 'left' }, fmt2(r.area), fmt(r.rate), fmt(r.value), '']));
+            return { t: 'table', size: 10, cols: [48, 28, 30, 30, 29.55],
+                header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal\n(BDT)',
+                         'Present Market Value (BDT)', fsvHead],
+                subheader: ['', 'a', 'b', 'c=a*b', 'd=c*' + c.fsvPct + '%'], rows };
         }
         if (sch.type === 'flat') {
             const rows = c.flatRows.map(r => [r.desc, fmt2(r.plan), fmt2(r.phys), fmt(r.rate),
@@ -333,95 +344,163 @@ const CBPLCModel = (() => {
                          'Total Present Market as per Physical (BDT)', 'Forced Sale Value (BDT)'],
                 subheader: ['', 'a', 'b', 'c', 'd', 'e=a*c*d', 'f=b*c*d', 'g=' + (c.fsvPct / 100) + '*e'], rows };
         }
-        const rows = [['Land & Building Value', fmt2(c.area), fmt(c.rate), fmt(c.landValue),
-            fmt(c.buildingValue), fmt(c.pmv), fmt(c.fsv)]];
+        // Knit Men Composite (Land with Building)
+        const rows = [[{ t: 'Land & Building', align: 'left' }, fmt2(c.area), fmt(c.rate), fmt(c.landValue),
+            fmt(c.buildingValue), { t: fmt(c.pmv), bold: true }, fmt(c.fsv)]];
         if (c.mouzaRate || c.mouzaArea)
-            rows.push(['Mouza Value', fmt2(c.mouzaArea || c.area), fmt(c.mouzaRate), fmt(c.mouzaValue), '', '', '']);
-        return { t: 'table', size: 10, cols: [32, 22, 24, 24, 22, 0, 0].map((w, i, a) =>
-                w || (165.55 - 32 - 22 - 24 - 24 - 22) / 2),
-            header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal (BDT)',
-                     'Land Present Market Value (BDT)', 'Building Present Market Value (BDT)',
-                     'Total Value (BDT)', 'Forced Sale Value (BDT)'],
-            subheader: ['', 'a', 'b', 'c=a*b', 'd', 'e=c+d', 'f=' + (c.fsvPct / 100) + '*e'], rows };
+            rows.push([{ t: 'Mouza Value', align: 'left' }, fmt2(c.mouzaArea || c.area), fmt(c.mouzaRate), fmt(c.mouzaValue), '', '', '']);
+        return { t: 'table', size: 10, cols: [30, 20, 23, 23, 23, 23, 23.55],
+            header: ['Description', 'Total Land Area (Decimal)', 'Present Rate per Decimal\n(BDT)',
+                     'Land Value (BDT)', 'Building Value (BDT)', 'Total Value (BDT)', 'Forced Sale Value\n(BDT)'],
+            subheader: ['', 'a', 'b', 'c=a*b', 'd', 'e=c+d', 'f=e*' + c.fsvPct + '%'], rows };
     }
 
-    function annexBlocks(fd, sch) {
+    // ── Annexures (format of the hand-made CBPLC reports, same as LBFL) ──
+    // numbering follows the Encl list (union of annexures present), each
+    // page repeats the heading, maps/SRO 6.23"×7", Google map 6.23"×4" (2 per
+    // page), QR 2"×2" (video + map QR on one page), photos 6.23"×4" two per
+    // page with captions under them, two portrait photos side by side.
+    const BOX = { photo: [158.2, 101.6], half: [76.2, 101.6], map: [158.2, 177.8], qr: [50.8, 50.8] };
+    const ANNEX_ORDER = ['Hand Sketch Map', 'Mouza Map', 'Location on Google Map', 'QR Code for video of the Property',
+        'QR Code for Map of the Property', 'SRO Mouza Value', 'Status in Area Master Plan', 'Photograph of Property'];
+    const normTitle = t => /status in area master plan/i.test(t) ? 'Status in Area Master Plan' : t;
+    function enclList(schedules) {
+        const present = new Set();
+        schedules.forEach(sch => ANNEX[sch.type].forEach((title, i) => {
+            const list = (sch.photos || {})['ann' + (i + 1)];
+            if (Array.isArray(list) && list.some(p => p && p.dataUrl)) present.add(normTitle(title));
+        }));
+        return ANNEX_ORDER.filter(t => present.has(t)).map((title, i) => ({ title, roman: ROMAN[i] }));
+    }
+    const isPortrait = p => p && p._w && p._h && p._h > p._w * 1.05;
+    function photoRows(list) {
+        const rows = [];
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            if (isPortrait(p) && isPortrait(list[i + 1])) {
+                rows.push([p, list[i + 1]].map(x => ({ src: x.dataUrl, box: BOX.half, fit: 'cover', caption: x.caption || '' })));
+                i++;
+            } else rows.push([{ src: p.dataUrl, box: isPortrait(p) ? BOX.half : BOX.photo, fit: 'cover', caption: p.caption || '' }]);
+        }
+        return rows;
+    }
+    function annexBlocks(fd, sch, encl) {
         const blocks = [];
         const titles = ANNEX[sch.type];
         const photos = sch.photos || {};
-        titles.forEach((title, i) => {
-            const key = 'ann' + (i + 1);
-            const list = Array.isArray(photos[key]) ? photos[key] : [];
-            if (!list.length) return;
-            blocks.push({ t: 'pagebreak' });
-            blocks.push(P('Annexure-' + ROMAN[i] + ': ' + title,
-                { size: 11, bold: true, italic: true, underline: true, after: 3 }));
-            const f = sch.fields || {};
-            if (title === 'Hand Sketch Map') {
-                blocks.push(P('Location Map of the Property', { size: 11, after: 1 }));
-                blocks.push(P('A/C: ' + (fd.reference_account_name || ''), { size: 11, after: 1 }));
-                blocks.push(P('At Mouza- ' + (f.sch_mouza || '') + ', P.S- ' + (f.sch_thana || '') +
-                    ', District- ' + (f.sch_district || ''), { size: 11, after: 2 }));
-                if (f.ann_sketch_caption) blocks.push(P(f.ann_sketch_caption, { size: 11, align: 'center', after: 2 }));
-            }
-            if (title === 'Mouza Map') {
-                blocks.push(P('A/C: ' + (fd.reference_account_name || ''), { size: 11, after: 1 }));
-                blocks.push(P('At Mouza- ' + (f.sch_mouza || '') + ', P.S- ' + (f.sch_thana || '') +
-                    ', District- ' + (f.sch_district || ''), { size: 11, after: 2 }));
-                if (f.ann_mouza_caption) blocks.push(P(f.ann_mouza_caption, { size: 11, align: 'center', after: 2 }));
-            }
-            if (title === 'Location on Google Map' && f.ann_coordinate)
-                blocks.push(P('Location Co-ordinate: ' + f.ann_coordinate, { size: 11, after: 2 }));
-            if (title.startsWith('Status')) {
-                if (f.ann_master_caption) blocks.push(P(f.ann_master_caption, { size: 11, align: 'center', after: 1 }));
-                if (f.ann_master_sheet) blocks.push(P(f.ann_master_sheet, { size: 11, align: 'center', after: 2 }));
-            }
-            blocks.push({ t: 'images', photos: list, perPage: title === 'Photograph of Property' ? 2 : 1 });
-            if (title === 'QR Code for Map of the Property') {
-                blocks.push(P('Instructions for use:', { size: 11, bold: true, after: 1 }));
-                ['Download & install any QR Code scanner/reader.', 'Scan the attached QR Code.',
-                 'Open the link using Google Chrome/any browser.']
-                    .forEach(s => blocks.push(P(s, { italic: true, after: 0.5 })));
+        const f = sch.fields || {};
+        const suffix = sch._total > 1 ? ' (' + schedLabel(sch._i) + ')' : '';
+        const mouzaLine = () => P('At Mouza- ' + (f.sch_mouza || '') + ', P.S- ' + (f.sch_thana || '') +
+            ', District- ' + (f.sch_district || ''), { size: 11, after: 11 });
+        const acLine = () => P('A/C: ' + (fd.reference_account_name || ''), { size: 11 });
+        const cap = t => P(t, { size: 11, align: 'center', after: 11 });
+        let prevQrVideo = false;
+        titles.forEach((rawTitle, i) => {
+            const title = normTitle(rawTitle);
+            const list = (Array.isArray(photos['ann' + (i + 1)]) ? photos['ann' + (i + 1)] : []).filter(p => p && p.dataUrl);
+            if (!list.length) { prevQrVideo = false; return; }
+            const en = encl.find(e => e.title === title);
+            const head = () => ({ t: 'annexhead', roman: en ? en.roman : ROMAN[i], title: title + suffix });
+            if (title === 'QR Code for Map of the Property' && prevQrVideo) blocks.push(P('', { after: 24 }));
+            else blocks.push({ t: 'pagebreak' });
+            prevQrVideo = title === 'QR Code for video of the Property' && list.length === 1;
+            if (title === 'Photograph of Property') {
+                photoRows(list).forEach((row, r) => {
+                    if (r && r % 2 === 0) blocks.push({ t: 'pagebreak' });
+                    if (r % 2 === 0) blocks.push(head());
+                    blocks.push({ t: 'photorow', items: row, after: r % 2 === 0 ? 36 : 0 });
+                });
+            } else if (title === 'Location on Google Map') {
+                list.forEach((p, k) => {
+                    if (k && k % 2 === 0) blocks.push({ t: 'pagebreak' });
+                    if (k % 2 === 0) {
+                        blocks.push(head());
+                        if (f.ann_coordinate) blocks.push(P('Location Co-ordinate: ' + f.ann_coordinate, { size: 11, after: 11 }));
+                    }
+                    blocks.push({ t: 'photorow', items: [{ src: p.dataUrl, box: list.length === 1 ? BOX.map : BOX.photo,
+                        fit: 'fill', caption: p.caption || '' }], after: k % 2 === 0 ? 12 : 0 });
+                });
+            } else if (title.startsWith('QR Code')) {
+                blocks.push(head());
+                list.forEach(p => blocks.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.qr, fit: 'fill', caption: p.caption || '' }] }));
+                if (title === 'QR Code for Map of the Property') {
+                    blocks.push(P('Instructions for use:', { size: 11, bold: true, after: 2 }));
+                    blocks.push({ t: 'numlist', bullet: true, italic: true, items: ['Download & install any QR Code scanner/reader.',
+                        'Scan the attached QR Code.', 'Open the link using Google Chrome/any browser.'] });
+                }
+            } else {   // Hand Sketch, Mouza Map, SRO Mouza Value, Status in Area Master Plan: 6.23" × 7"
+                list.forEach((p, k) => {
+                    if (k) blocks.push({ t: 'pagebreak' });
+                    blocks.push(head());
+                    if (title === 'Hand Sketch Map') {
+                        blocks.push(P('Location Map of the Property', { size: 11 }));
+                        blocks.push(acLine()); blocks.push(mouzaLine());
+                    } else if (title === 'Mouza Map') { blocks.push(acLine()); blocks.push(mouzaLine()); }
+                    blocks.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.map, fit: 'fill', caption: p.caption || '' }] });
+                    if (k === list.length - 1) {
+                        if (title === 'Hand Sketch Map' && f.ann_sketch_caption) blocks.push(cap(f.ann_sketch_caption));
+                        if (title === 'Mouza Map' && f.ann_mouza_caption) blocks.push(cap(f.ann_mouza_caption));
+                        if (title.startsWith('Status')) {
+                            if (f.ann_master_caption) blocks.push(cap(f.ann_master_caption));
+                            if (f.ann_master_sheet) blocks.push(cap(f.ann_master_sheet));
+                        }
+                    }
+                });
             }
         });
         (sch.customAnnexures || []).forEach(ca => {
-            const list = Array.isArray(ca.photos) ? ca.photos : [];
+            const list = (Array.isArray(ca.photos) ? ca.photos : []).filter(p => p && p.dataUrl);
             if (!list.length && !ca.title) return;
             blocks.push({ t: 'pagebreak' });
-            blocks.push(P(ca.title || 'Annexure', { size: 11, bold: true, italic: true, underline: true, after: 3 }));
-            if (ca.caption) blocks.push(P(ca.caption, { size: 11, align: 'center', after: 2 }));
-            if (list.length) blocks.push({ t: 'images', photos: list, perPage: ca.perPage === 1 ? 1 : 2 });
+            blocks.push({ t: 'annexhead', raw: ca.title || 'Annexure' });
+            if (ca.caption) blocks.push(cap(ca.caption));
+            if (ca.perPage === 1) list.forEach((p, k) => {
+                if (k) { blocks.push({ t: 'pagebreak' }); blocks.push({ t: 'annexhead', raw: ca.title || 'Annexure' }); }
+                blocks.push({ t: 'photorow', items: [{ src: p.dataUrl, box: BOX.map, fit: 'fill', caption: p.caption || '' }] });
+            });
+            else photoRows(list).forEach((row, r) => {
+                if (r && r % 2 === 0) { blocks.push({ t: 'pagebreak' }); blocks.push({ t: 'annexhead', raw: ca.title || 'Annexure' }); }
+                blocks.push({ t: 'photorow', items: row, after: r % 2 === 0 ? 36 : 0 });
+            });
         });
         return blocks;
     }
 
-    function scheduleDetailBlocks(fd, sch) {
+    function sameVals(a, b, keys) { return keys.every(k => String((a || {})[k] || '').trim() === String((b || {})[k] || '').trim()); }
+
+    function scheduleDetailBlocks(fd, sch, first, encl, totalPages) {
         const f = sch.fields || {};
         const b = [];
         const flat = sch.type === 'flat';
         b.push({ t: 'pagebreak' });
+        // Account / owner once; a later schedule repeats them only when they differ (AMK-1390)
+        const accFields = flat ? BORROWER_FIELDS : ACCOUNT_FIELDS;
+        const showAcc = sch._i === 0 || !sameVals(f, (first.fields || {}), accFields.map(x => x.key));
+        const own = ownerFields(flat);
+        const showOwn = sch._i === 0 || !sameVals(f, (first.fields || {}), own.map(x => x.key));
+        if (sch._i === 0 || showAcc || showOwn) {
+            if (showAcc) {
+                b.push(H(flat ? 'Particulars of Proposed Borrower:' : 'Particulars of Account:'));
+                b.push(kvBlock(accFields, f));
+            }
+            if (showOwn) {
+                b.push(H('Particulars of Property Owner:'));
+                b.push(kvBlock(own, f));
+            }
+        }
         if (sch._total > 1)
             b.push(P(schedLabel(sch._i) + (sch.title ? ' (' + sch.title + ')' : ''),
-                { size: 13, bold: true, align: 'center', underline: true, after: 4 }));
+                { size: 12, bold: true, align: 'center', after: 12, keepNext: true }));
         else if (sch.title)
-            b.push(P(sch.title, { size: 13, bold: true, align: 'center', underline: true, after: 4 }));
-        if (flat) {
-            b.push(H('Particulars of Proposed Borrower:'));
-            b.push(kvBlock(BORROWER_FIELDS, f));
-        } else {
-            b.push(H('Particulars of Account:'));
-            b.push(kvBlock(ACCOUNT_FIELDS, f));
-        }
-        b.push(H('Particulars of Property Owner:'));
-        b.push(kvBlock(ownerFields(flat), f));
+            b.push(P(sch.title, { size: 12, bold: true, align: 'center', after: 12, keepNext: true }));
         b.push(H('Schedule of Property:'));
         b.push(kvBlock(scheduleFields(sch.type), f));
         b.push(...customSectionBlocks(sch, 'after-schedule'));
         b.push(H('Property Identification:'));
-        if (flat) b.push(P('Property:', { size: 11, bold: true, underline: true, after: 1.5 }));
+        if (flat) b.push(P('Property:', { size: 10, bold: true, underline: true, after: 4 }));
         b.push(...chowSectionBlocks(sch, false));
         if (flat) {
-            b.push(P('Flat:', { size: 11, bold: true, underline: true, after: 1.5 }));
+            b.push(P('Flat:', { size: 10, bold: true, underline: true, after: 4 }));
             b.push(...chowSectionBlocks(sch, true));
         }
         b.push(H('Other Features of Property:'));
@@ -455,7 +534,7 @@ const CBPLCModel = (() => {
             const unitRows = (sch.rows && sch.rows.unitInfo) || [];
             if (unitRows.length) {
                 const floors = ['Ground Floor','1st Floor','2nd Floor','3rd Floor','4th Floor','5th Floor','6th Floor','7th Floor','8th Floor','9th Floor'];
-                b.push({ t: 'table', size: 10, cols: [38, ...Array(10).fill(12.755)],
+                b.push({ t: 'table', size: 9, cols: [38, ...Array(10).fill(12.755)],
                     header: ['Particulars', ...floors],
                     rows: unitRows.filter(r => r.label).map(r => [r.label, ...floors.map((_, i) => r['f' + i] ?? '')]) });
             }
@@ -484,18 +563,27 @@ const CBPLCModel = (() => {
                     'Work Completion (%) till date',
                     'Present Market Value (BDT) — As per Plan',
                     'Present Market Value (BDT) — As per Physical Inspection'],
-                subheader: ['', 'a', 'b', 'c', 'd=a*c', 'e=b*c', 'f', 'g=d*f', 'h=e*f'], rows: fvRows });
+                subheader: ['', 'a', 'b', 'c', 'd=a*c', 'e=b*c', 'f', 'g=d*f', 'h=e*f'], rows: fvRows, gap: 3 });
             b.push(P('*Note: 1. Building value has been considered based on Approved Plan and construction cost as per current market standards.',
-                { italic: true, size: 9, justify: true, before: 3.5, after: 1 }));
-            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
+                { italic: true, size: 9, justify: true, after: f.depreciation_note ? 0 : 12 }));
+            if (f.depreciation_note) b.push(P('2. ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: 12 }));
         }
         b.push(...customSectionBlocks(sch, 'before-price'));
         b.push(H('Price Reference:'));
         b.push(kvBlock(PRICE_FIELDS, f));
-        b.push(H(sch.type === 'flat' ? 'Observations/Comments:' : 'Observation/Comments:'));
-        if (f.observation) b.push(P(f.observation, { justify: true, after: 2 }));
-        b.push(...customSectionBlocks(sch, 'after-observation'));
-        b.push(...annexBlocks(fd, sch));
+        if (f.observation || (sch.customSections || []).some(cs => cs.placement === 'after-observation')) {
+            b.push(H(sch.type === 'flat' ? 'Observations/Comments:' : 'Observation/Comments:'));
+            if (f.observation) b.push(P(f.observation, { justify: true, after: 12 }));
+            b.push(...customSectionBlocks(sch, 'after-observation'));
+        }
+        // About + Declaration close every schedule (as in the hand-made reports)
+        b.push(H('About our overall Valuation:'));
+        b.push({ t: 'numlist', items: OVERALL_BULLETS });
+        b.push(H('Declaration:'));
+        b.push({ t: 'numlist', line: 1.15, items: [...DECLARATION_BULLETS,
+            'The report is duly signed by the authorized signatories of AMK and it contains ' +
+            (typeof totalPages === 'number' ? totalPages + ' (' + pageWord(totalPages) + ')' : '__NUMPAGES__') + ' pages.'] });
+        b.push(...annexBlocks(fd, sch, encl));
         return b;
     }
 
@@ -531,88 +619,110 @@ const CBPLCModel = (() => {
     function buildBlocks(fd, totalPages) {
         const schedules = (fd.schedules || []).map((s, i, a) => Object.assign({}, s, { _i: i, _total: a.length }));
         const computed = schedules.map(s => compute(s));
+        const encl = enclList(schedules);
         const b = [];
-        // ── Letter ──
+        // ── Letter (page 2) ──
         b.push({ t: 'pagebreak' });
-        b.push(P('Ref.: ' + (fd.letter_ref || ''), { after: 1 }));
-        b.push(P('Date: ' + dt(fd.letter_date), { after: 4 }));
-        (fd.submitted_to_block || '').split('\n').filter(Boolean).forEach((line, i) =>
-            b.push(P(line, { bold: i === 0, after: 0.5 })));
-        b.push(P('', { after: 2 }));
-        b.push({ t: 'kv', labelW: 32, rows: [
+        b.push(P('Ref.: ' + (fd.letter_ref || ''), { after: 11 }));
+        b.push(P('Date: ' + dt(fd.letter_date), { after: 11 }));
+        const toLines = (fd.submitted_to_block || '').split('\n').filter(s => s.trim());
+        toLines.forEach((line, i) => b.push(P(line, { bold: i === 0, after: i === toLines.length - 1 ? 11 : 0 })));
+        b.push({ t: 'kv', labelW: 30, colonW: 6, rows: [
             ['Subject', subjectOf(fd, schedules)],
-            ['Ref. A/C Name', fd.reference_account_name || '']], bold: true, noBorder: true });
-        b.push(P('Dear Sir,', { before: 4, after: 2 }));
+            ['Ref. A/C Name', fd.reference_account_name || '']], bold: true, noBorder: true, gap: 11, rowGap: 6 });
+        b.push(P('Dear Sir,', { after: 11 }));
         b.push(P(fd.greeting || 'Greetings from AMK Advisory Limited and Thank You very much for referring us!',
-            { after: 2 }));
+            { after: 11 }));
         b.push(P('Pursuant to your communication through ' + (fd.comm_medium || 'email') +
-            ', dated: ' + dt(fd.comm_date) + (fd.comm_person ? ' by ' + fd.comm_person : '') +
-            ', we, AMK Advisory Limited (\u2018\u2018AMK\u2019\u2019) has conducted the inspection, survey and valuation. Summary of which is as per following:',
-            { justify: true, after: 3 }));
+            ', dated: ' + dt(fd.comm_date) + (fd.comm_person ? ', by ' + fd.comm_person : '') +
+            ', we, AMK Advisory Limited (\u2018\u2018AMK\u2019\u2019) has conducted the inspection, survey and valuation. Summary of the valuation is as below:',
+            { justify: true, after: 11 }));
         if (fd.letter_custom_before)
-            b.push(P(fd.letter_custom_before, { justify: true, after: 3 }));
+            b.push(P(fd.letter_custom_before, { justify: true, after: 11 }));
         schedules.forEach((sch, i) => {
             if (schedules.length > 1)
                 b.push(P(schedLabel(i) + (sch.title ? ' (' + sch.title + ')' : '') + ':',
-                    { bold: true, before: 2, after: 2.5 }));
+                    { bold: true, after: 4, keepNext: true }));
             else if (sch.title)
-                b.push(P(sch.title + ':', { bold: true, before: 2, after: 2.5 }));
-            b.push(valuationTable(sch, computed[i]));
+                b.push(P(sch.title + ':', { bold: true, after: 4, keepNext: true }));
             const f = sch.fields || {};
+            const hasNote = (sch.type === 'flat' && f.depreciation_note) || f.valuation_note;
+            b.push(Object.assign(valuationTable(sch, computed[i]), { gap: hasNote ? 2 : 11 }));
             if (sch.type === 'flat' && f.depreciation_note)
-                b.push(P('*Note: ' + f.depreciation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
+                b.push(P('*Note: ' + f.depreciation_note, { italic: true, size: 9, justify: true, after: f.valuation_note ? 0 : 11 }));
             if (f.valuation_note)
-                b.push(P(f.valuation_note, { italic: true, size: 9, justify: true, before: 3.5, after: 2 }));
+                b.push(P(f.valuation_note, { italic: true, size: 9, justify: true, after: 11 }));
         });
         if (schedules.length > 1) {
             const totalPmv = computed.reduce((s, c) => s + c.pmv, 0);
             const totalFsv = computed.reduce((s, c) => s + c.fsv, 0);
-            b.push(P('Total Value of the Properties:', { bold: true, before: 4, after: 2.5 }));
+            b.push(P('Total Value of the Properties:', { bold: true, after: 4, keepNext: true }));
             b.push({ t: 'table', size: 10, cols: [85, 42, 38.55],
                 header: ['Particulars', 'Present Market Value (BDT)', 'Forced Sale Value (BDT)'],
                 rows: [...schedules.map((sch, i) => [schedLabel(i) + (sch.title ? ' (' + sch.title + ')' : ''),
                         fmt(computed[i].pmv), fmt(computed[i].fsv)]),
-                    [{ t: 'Total Value', bold: true }, { t: fmt(totalPmv), bold: true }, { t: fmt(totalFsv), bold: true }]] });
+                    [{ t: 'Total Value', bold: true }, { t: fmt(totalPmv), bold: true }, { t: fmt(totalFsv), bold: true }]], gap: 11 });
         }
         if (fd.letter_custom_after)
-            b.push(P(fd.letter_custom_after, { justify: true, after: 3 }));
+            b.push(P(fd.letter_custom_after, { justify: true, after: 11 }));
         b.push(P('The report has been prepared based on our physical inspection, verification, necessary documents as provided by concern office/individual, local market analysis and assessment to the best of our knowledge.',
-            { justify: true, before: 3, after: 2 }));
+            { justify: true, after: 11 }));
         b.push(P('Detail Report and necessary attachments are enclosed herewith for your record and perusal.',
-            { justify: true, after: 2 }));
-        b.push(P('For any query, please feel free to contact us.', { after: 2 }));
-        b.push(P('With best regards,', { after: 8 }));
+            { justify: true, after: 11 }));
+        b.push(P('For any query, please feel free to contact us.', { after: 11 }));
+        b.push(P('With best regards,', { after: 0 }));
         b.push({ t: 'signatures', signs: fd._signatories || [] });
-        // Enclosures (union of annexure titles actually included)
-        const encl = [];
-        schedules.forEach(sch => {
-            ANNEX[sch.type].forEach((title, i) => {
-                const list = (sch.photos || {})['ann' + (i + 1)];
-                if (Array.isArray(list) && list.length && !encl.some(e => e.title === title)) encl.push({ roman: ROMAN[i], title });
-            });
-        });
-        if (encl.length) {
-            const rows = [];
-            for (let i = 0; i < encl.length; i += 2)
-                rows.push([(i === 0 ? 'Encl:' : ''), (i + 1) + '. Annexure-' + encl[i].roman, ': ' + encl[i].title,
-                    encl[i + 1] ? (i + 2) + '. Annexure-' + encl[i + 1].roman : '',
-                    encl[i + 1] ? ': ' + encl[i + 1].title : '']);
-            b.push({ t: 'table', size: 9, italic: true, cols: [14, 30, 52, 30, 39.55], header: null, rows, noBorder: true });
+        if (encl.length) {   // column-wise: 1-4 left, 5-8 right
+            const half = Math.ceil(encl.length / 2), rows = [];
+            for (let r = 0; r < half; r++) {
+                const a = encl[r], z = encl[r + half];
+                rows.push([r === 0 ? 'Encl:' : '', (r + 1) + '. Annexure-' + a.roman, ': ' + a.title,
+                           z ? (r + half + 1) + '. Annexure-' + z.roman : '', z ? ': ' + z.title : '']
+                          .map(x => ({ t: x, align: 'left' })));
+            }
+            b.push({ t: 'table', size: 9, italic: true, cols: [13.5, 24.6, 50.8, 27, 54], header: null, rows, noBorder: true, tight: true });
         }
-        // ── Schedule details ──
-        schedules.forEach(sch => b.push(...scheduleDetailBlocks(fd, sch)));
-        // ── Overall + Declaration ──
-        b.push({ t: 'pagebreak' });
-        b.push(H('About our overall Valuation:'));
-        b.push({ t: 'bullets', items: OVERALL_BULLETS });
-        b.push(H('Declaration:'));
-        b.push({ t: 'bullets', items: [...DECLARATION_BULLETS,
-            'The report is duly signed by the authorized signatories of AMK and it contains ' +
-            (totalPages || '') + ' (' + pageWord(totalPages || 0) + ') pages.'] });
+        // ── Detail report per schedule (+ About, Declaration, Annexures) ──
+        schedules.forEach(sch => b.push(...scheduleDetailBlocks(fd, sch, schedules[0], encl, totalPages)));
+        // letter the section headings A., B., C. … across the whole report
+        let n = 0;
+        b.forEach(x => { if (x.t === 'heading' && !x.center) x.letter = String.fromCharCode(65 + (n++ % 26)); });
         return b;
     }
 
-    return { num, fmt, fmt2, dt, pageWord, ROMAN, schedLabel, TYPE_LABEL, ANNEX,
+    // natural size of photos (portrait pairs) + crop/fit helper for renderers
+    async function measurePhotos(fd) {
+        const all = [];
+        (fd.schedules || []).forEach(s => {
+            Object.values(s.photos || {}).forEach(l => Array.isArray(l) && l.forEach(p => all.push(p)));
+            (s.customAnnexures || []).forEach(ca => (ca.photos || []).forEach(p => all.push(p)));
+        });
+        await Promise.all(all.map(p => (p && p.dataUrl && !(p._w && p._h)) ? new Promise(res => {
+            const im = new Image();
+            im.onload = () => { p._w = im.naturalWidth; p._h = im.naturalHeight; res(); };
+            im.onerror = () => res();
+            im.src = p.dataUrl;
+        }) : null));
+    }
+    async function fitImage(src, boxW, boxH, fit) {
+        if (fit === 'fill') return { src, w: boxW, h: boxH };
+        const im = await new Promise(res => {
+            const x = new Image(); x.onload = () => res(x); x.onerror = () => res(null); x.src = src;
+        });
+        if (!im || !im.naturalWidth) return { src, w: boxW, h: boxH };
+        const iw = im.naturalWidth, ih = im.naturalHeight, boxR = boxW / boxH, r = iw / ih;
+        if (fit !== 'cover') { const s = Math.min(boxW / iw, boxH / ih); return { src, w: iw * s, h: ih * s }; }
+        if (Math.abs(r - boxR) < 0.02) return { src, w: boxW, h: boxH };
+        let sw = iw, sh = ih, sx = 0, sy = 0;
+        if (r > boxR) { sw = ih * boxR; sx = (iw - sw) / 2; } else { sh = iw / boxR; sy = (ih - sh) / 2; }
+        const cv = document.createElement('canvas');
+        const scale = Math.min(1, 1600 / Math.max(sw, sh));
+        cv.width = Math.round(sw * scale); cv.height = Math.round(sh * scale);
+        cv.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        return { src: cv.toDataURL('image/jpeg', 0.88), w: boxW, h: boxH };
+    }
+
+    return { num, fmt, fmt2, dt, pageWord, ROMAN, schedLabel, TYPE_LABEL, ANNEX, measurePhotos, fitImage, BOX,
              ACCOUNT_FIELDS, BORROWER_FIELDS, ownerFields, scheduleFields, otherFeatureFields,
              civilFields, FLAT_SPEC_FIELDS, PRICE_FIELDS, WORK_COLS, compute, buildBlocks, subjectOf };
 })();
