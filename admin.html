@@ -215,6 +215,40 @@
         </div>
         <div id="table-cbplc-report"><div class="empty-table"><div class="loading-spinner"></div></div></div>
     </div>
+    <!-- 🏗️ LBFL Land &amp; Building (LankaBangla) Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🏗️ LBFL Land &amp; Building (LankaBangla)
+                <span class="table-section-count" id="count-lbfl-lb">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('lbfl-lb','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-lb','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-lb','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-lb','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-lbfl-lb"><div class="empty-table">Loading...</div></div>
+    </div>
+
+    <!-- 🌾 LBFL Land (LankaBangla) Section -->
+    <div class="submissions-table-wrapper">
+        <div class="table-section-header">
+            <div class="table-section-title">
+                🌾 LBFL Land (LankaBangla)
+                <span class="table-section-count" id="count-lbfl-land">0</span>
+            </div>
+            <div class="section-filter-tabs">
+                <button class="section-filter-tab active" onclick="Admin.filterSection('lbfl-land','all',this)">All</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-land','submitted',this)">Submitted</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-land','reviewed',this)">Reviewed</button>
+                <button class="section-filter-tab" onclick="Admin.filterSection('lbfl-land','draft',this)">Drafts</button>
+            </div>
+        </div>
+        <div id="table-lbfl-land"><div class="empty-table">Loading...</div></div>
+    </div>
+
 
 </div>
 
@@ -238,6 +272,9 @@
 <script src="forms/cbplc-report/model.js"></script>
 <script src="forms/cbplc-report/pdf-template.js"></script>
 <script src="forms/cbplc-report/docx-template.js"></script>
+<script src="forms/lbfl-land/model.js"></script>
+<script src="forms/lbfl-land/pdf-template.js"></script>
+<script src="forms/lbfl-land/docx-template.js"></script>
 
 <script>
 function escapeHtml(value) {
@@ -248,7 +285,7 @@ function escapeHtml(value) {
 
 const Admin = {
     allData: [],
-    sectionFilters: { vehicle: 'all', cbplc: 'all', property: 'all', ebl: 'all', 'ebl-flat': 'all', 'ucb-flat': 'all', lbfl: 'all', 'cbplc-report': 'all' },
+    sectionFilters: { vehicle: 'all', cbplc: 'all', property: 'all', ebl: 'all', 'ebl-flat': 'all', 'ucb-flat': 'all', lbfl: 'all', 'cbplc-report': 'all', 'lbfl-lb': 'all', 'lbfl-land': 'all' },
     searchQuery: '',
 
     getFormType(sub) {
@@ -259,6 +296,8 @@ const Admin = {
         if (type === 'ucb-flat') return 'ucb-flat';
         if (type === 'lbfl-flat') return 'lbfl';
         if (type === 'cbplc-report') return 'cbplc-report';
+        if (type === 'lbfl-land-building') return 'lbfl-lb';
+        if (type === 'lbfl-land') return 'lbfl-land';
         if (type === 'ebl-land-building') return 'ebl';
         if (type === 'property-valuation') return 'property';
         return 'vehicle';
@@ -289,7 +328,7 @@ const Admin = {
     },
 
     async loadAllSubmissions() {
-        const TABLE_IDS = ['table-vehicle','table-cbplc','table-property','table-ebl','table-ebl-flat','table-ucb-flat','table-lbfl','table-cbplc-report'];
+        const TABLE_IDS = ['table-vehicle','table-cbplc','table-property','table-ebl','table-ebl-flat','table-ucb-flat','table-lbfl','table-cbplc-report','table-lbfl-lb','table-lbfl-land'];
         TABLE_IDS.forEach(id => {
             document.getElementById(id).innerHTML = '<div class="empty-table"><div class="loading-spinner"></div></div>';
         });
@@ -358,12 +397,12 @@ const Admin = {
     },
 
     renderAllSections() {
-        ['vehicle', 'cbplc', 'property', 'ebl', 'ebl-flat', 'ucb-flat', 'lbfl', 'cbplc-report']
+        ['vehicle', 'cbplc', 'property', 'ebl', 'ebl-flat', 'ucb-flat', 'lbfl', 'cbplc-report', 'lbfl-lb', 'lbfl-land']
             .forEach(section => this.renderSection(section));
     },
 
     renderSection(section) {
-        const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [], 'cbplc-report': [] };
+        const grouped = { vehicle: [], cbplc: [], property: [], ebl: [], 'ebl-flat': [], 'ucb-flat': [], lbfl: [], 'cbplc-report': [], 'lbfl-lb': [], 'lbfl-land': [] };
         this.allData.forEach(sub => { grouped[this.getFormType(sub)].push(sub); });
 
         document.getElementById('count-vehicle').textContent  = grouped.vehicle.length;
@@ -374,6 +413,8 @@ const Admin = {
         document.getElementById('count-ucb-flat').textContent = grouped['ucb-flat'].length;
         document.getElementById('count-lbfl').textContent     = grouped.lbfl.length;
         document.getElementById('count-cbplc-report').textContent = grouped['cbplc-report'].length;
+            document.getElementById('count-lbfl-lb').textContent = grouped['lbfl-lb'].length;
+            document.getElementById('count-lbfl-land').textContent = grouped['lbfl-land'].length;
 
         const statusFilter = this.sectionFilters[section];
         let list = grouped[section];
@@ -395,7 +436,7 @@ const Admin = {
             'ebl-flat': 'ebl-flat-form.html',
             'ucb-flat': 'ucb-flat-form.html',
             lbfl:       'lbfl-flat-form.html',
-            'cbplc-report': 'cbplc-report-form.html'
+            'cbplc-report': 'cbplc-report-form.html', 'lbfl-lb': 'lbfl-land-form.html', 'lbfl-land': 'lbfl-land-form.html'
         }[section] || 'form.html';
 
         const rows = list.map(sub => {
@@ -416,7 +457,7 @@ const Admin = {
                 refNo       = fd.letter_ref || '—';
                 accountName = fd.reference_account_name || fd.referred_by || '—';
             } else {
-                const fallback = { ebl: 'EBL Land & Building', 'ebl-flat': 'EBL HL Flat', 'ucb-flat': 'UCB HL Flat', lbfl: 'LBFL Flat', 'cbplc-report': 'CBPLC Report' }[section] || 'Property Report';
+                const fallback = { ebl: 'EBL Land & Building', 'ebl-flat': 'EBL HL Flat', 'ucb-flat': 'UCB HL Flat', lbfl: 'LBFL Flat', 'cbplc-report': 'CBPLC Report', 'lbfl-lb': 'LBFL Land & Building', 'lbfl-land': 'LBFL Land' }[section] || 'Property Report';
                 fileRef     = fd.flat_address || fd.property_address || fd.property_location || fd.valuation_ref_no || fallback;
                 refNo       = fd.amk_ref || fd.letter_ref || fd.reference_no || fd.valuation_ref_no || '—';
                 accountName = fd.reference_account_name || '—';
@@ -445,7 +486,7 @@ const Admin = {
                     <div class="action-buttons">
                         <a href="${formUrl}?id=${sub.id}&admin=true" class="btn btn-sm btn-outline">Edit</a>
                         <button class="btn btn-sm btn-primary" onclick="Admin.downloadReport('${sub.id}','${section}')">PDF</button>
-                        ${section === 'cbplc-report' ? `<button class="btn btn-sm btn-outline" onclick="Admin.downloadDOCXReport('${sub.id}')">DOCX</button>` : ''}
+                        ${(section === 'cbplc-report' || section === 'lbfl-lb' || section === 'lbfl-land') ? `<button class="btn btn-sm btn-outline" onclick="Admin.downloadDOCXReport('${sub.id}','${section}')">DOCX</button>` : ''}
                         ${reviewedBtn}
                     </div>
                 </td>
@@ -508,16 +549,18 @@ const Admin = {
                 'ebl-flat': EBLFlatPDF,
                 'ucb-flat': UCBFlatPDF,
                 lbfl:       LBFLFlatPDF,
-                'cbplc-report': CBPLCPDF
+                'cbplc-report': CBPLCPDF, 'lbfl-lb': LBFLLandPDF, 'lbfl-land': LBFLLandPDF
             };
             await PDFEngine.generate(formData, templates[section] || VehicleValuationPDF);
         } catch(err) { UI.showToast('PDF failed: ' + err.message, 'error'); }
     },
 
-    async downloadDOCXReport(submissionId) {
+    async downloadDOCXReport(submissionId, section) {
         try {
             const { data } = await db.from('submissions').select('*').eq('id', submissionId).single();
-            await CBPLCDocx.render(data?.form_data, 'download');
+            if (section === 'lbfl-lb' || section === 'lbfl-land')
+                await LBFLLandDocx.render(data?.form_data, 'download');
+            else await CBPLCDocx.render(data?.form_data, 'download');
         } catch(err) { UI.showToast('DOCX failed: ' + err.message, 'error'); }
     }
 };

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LBFL Land Report - AMK Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/mobile.css">
+    <style>
+        body { background: var(--gray-100); }
+        .form-topbar { background: var(--white); border-bottom: 1px solid var(--gray-200);
+            padding: 0.75rem 2rem; display: flex; align-items: center;
+            justify-content: space-between; position: sticky; top: 64px; z-index: 50; }
+        .form-layout { display: grid; grid-template-columns: 240px 1fr; gap: 0;
+            max-width: 1400px; margin: 0 auto; }
+        .sidebar-fixed { position: sticky; top: 113px; height: calc(100vh - 113px);
+            overflow-y: auto; background: var(--white);
+            border-right: 1px solid var(--gray-200); padding: 1.5rem 0; }
+        .form-main { padding: 2rem; min-height: calc(100vh - 113px); }
+        .section-nav-item { display: flex; align-items: center; gap: 10px;
+            padding: 0.65rem 1.5rem; font-size: 0.845rem; color: var(--gray-600);
+            cursor: pointer; border-left: 3px solid transparent; }
+        .section-nav-item.active { background: rgba(201,168,76,0.08); color: var(--navy);
+            border-left-color: var(--gold); font-weight: 600; }
+        .report-section { display: none; }
+        .report-section.active { display: block; }
+        .section-card { background: var(--white); border-radius: var(--radius-lg);
+            border: 1px solid var(--gray-200); padding: 2rem; margin-bottom: 1.5rem; }
+        .section-heading { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700;
+            color: var(--navy); margin-bottom: 1.5rem; padding-bottom: 0.75rem;
+            border-bottom: 2px solid var(--gray-100); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+        @media(max-width:900px) { .form-layout { grid-template-columns: 1fr; }
+            .sidebar-fixed { position: static; height: auto; } .form-row { grid-template-columns: 1fr; } }
+        .save-indicator { font-size: 0.8rem; color: var(--gray-400); display: flex; align-items: center; gap: 6px; }
+        .save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gray-400); }
+        .save-dot.saved { background: var(--success); }
+        .nav-section-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.08em; color: var(--gray-400); padding: 1rem 1.5rem 0.4rem; }
+        .row-editor { border: 1px solid var(--gray-200); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+        .calc-box { background: #f8fafc; border: 1px solid var(--gray-200); border-radius: 10px;
+            padding: 14px; font-size: 0.92rem; line-height: 1.7; }
+        .auth-toggle { display: flex; gap: 10px; margin: 10px 0; }
+        .auth-toggle label { flex: 1; border: 1.5px solid var(--gray-200); border-radius: 10px;
+            padding: 12px; cursor: pointer; font-weight: 600; }
+        .auth-toggle input { margin-right: 8px; }
+        .warn { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 10px;
+            padding: 10px 14px; font-size: 0.88rem; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="navbar-brand">AMK <span>Advisory</span></div>
+    <div class="navbar-right">
+        <span class="save-indicator"><span class="save-dot" id="save-dot"></span>
+            <span id="save-status">Not saved</span></span>
+        <a href="dashboard.html" class="btn btn-outline btn-sm">Dashboard</a>
+        <button class="btn btn-outline btn-sm" onclick="Auth.logout()">Sign Out</button>
+    </div>
+</nav>
+<div class="form-topbar">
+    <div style="display:flex; align-items:center; gap:16px;">
+        <strong style="font-family:var(--font-display); font-size:1.1rem;" id="form-title">LBFL Land &amp; Building Report</strong>
+        <span id="status-indicator" class="status-badge" style="display:none;"></span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn btn-outline btn-sm" onclick="previewPDF()">👁 Preview PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadDocx()">⬇ DOCX</button>
+        <button class="btn btn-outline btn-sm" onclick="saveDraft()">Save Draft</button>
+        <button class="btn btn-primary btn-sm" onclick="submitReport()">Submit Report</button>
+    </div>
+</div>
+<div class="form-layout">
+    <div class="sidebar-fixed" id="sidebar"></div>
+    <div class="form-main" id="form-main"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="ui.js"></script>
+<script src="core/db.js"></script>
+<script src="core/ai.js"></script>
+<script src="forms/lbfl-land/model.js"></script>
+<script src="forms/lbfl-land/pdf-template.js"></script>
+<script src="forms/lbfl-land/docx-template.js"></script>
+<script>
+const M = LBFLLandModel;
+const params = new URLSearchParams(window.location.search);
+let formType = params.get('type') === 'land' ? 'lbfl-land' : 'lbfl-land-building';
+let currentUserId = null, currentSubmissionId = params.get('id') || null;
+let buildingRows = [{ name: 'Foundation', area: '', cost: '', pct: '100', value: '' },
+                    { name: 'Ground Floor', area: '', cost: '', pct: '100', value: '' }];
+let photos = {};
+let signatories = [{ name: '', desig: '' }, { name: '', desig: '' }];
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const landOnly = () => formType === 'lbfl-land';
+
+function fieldHtml(f) {
+    const input = f.type === 'textarea'
+        ? `<textarea class="form-control" rows="3" data-field="${f.key}"></textarea>`
+        : `<input class="form-control" type="${f.type}" data-field="${f.key}">`;
+    return `<div class="form-group"><label class="form-label">${f.label}</label>${input}</div>`;
+}
+function section(id, title, inner) {
+    return `<div class="report-section" id="${id}"><div class="section-card">
+        <div class="section-heading">${title}</div>${inner}</div></div>`;
+}
+function buildForm() {
+    document.getElementById('form-title').textContent =
+        landOnly() ? 'LBFL Land Report' : 'LBFL Land & Building Report';
+    const nav = [], secs = [];
+    const add = (id, label, title, inner) => {
+        nav.push(`<div class="section-nav-item" data-sec="${id}" onclick="showSection('${id}',this)">${label}</div>`);
+        secs.push(section(id, title, inner));
+    };
+    add('sec-cover', '📋 Cover & Letter', 'Cover & Letter', `
+        <div class="form-row">
+            ${fieldHtml({key:'reference_account_name',label:'Reference Account Name'})}
+            ${fieldHtml({key:'letter_ref',label:'Letter Ref. (AMK/LBFPLC/2026/...)'})}
+            ${fieldHtml({key:'letter_date',label:'Letter Date',type:'date'})}
+            ${fieldHtml({key:'comm_date',label:'Communication Date',type:'date'})}
+            ${fieldHtml({key:'comm_medium',label:'Communication Medium'})}
+            ${fieldHtml({key:'comm_person',label:'Communication By'})}
+        </div>
+        ${fieldHtml({key:'submitted_by_block',label:'Submitted By',type:'textarea'})}
+        ${fieldHtml({key:'submitted_to_block',label:'Submitted To',type:'textarea'})}
+        <div id="signatories"></div>
+        <button class="btn btn-outline btn-sm" onclick="addSignatory()">+ Signatory</button>`);
+    M.GROUPS.forEach((g, gi) => {
+        let inner = '<div class="form-row">' + g.fields.map(fieldHtml).join('') + '</div>';
+        if (g.title === 'Area of Land') inner += chowHtml();
+        add('sec-g' + gi, '📄 ' + g.title, g.title, inner);
+    });
+    add('sec-valuation', '💰 Valuation', 'Valuation', valuationHtml());
+    add('sec-annex', '📎 Annexures', 'Annexures', annexHtml());
+    document.getElementById('sidebar').innerHTML =
+        '<div class="nav-section-label">Report</div>' + nav.join('');
+    document.getElementById('form-main').innerHTML = secs.join('');
+    renderSignatories(); renderBuildingRows(); renderPhotos(); updateCalc();
+    document.querySelector('.section-nav-item').classList.add('active');
+    document.querySelector('.report-section').classList.add('active');
+    document.querySelectorAll('[data-field]').forEach(el =>
+        el.addEventListener('input', () => { markUnsaved(); updateCalc(); }));
+}
+function chowHtml() {
+    const rows = ['North','South','East','West'].map(d => `
+        <div class="row-editor"><strong>${d}</strong><div class="form-row">
+        ${['deed','present','demarcation','road'].map(k =>
+            `<div class="form-group"><label class="form-label">${k}</label>
+             <input class="form-control" data-chow="${d.toLowerCase()}.${k}"></div>`).join('')}
+        </div></div>`).join('');
+    return `<h4 style="margin:18px 0 10px;">Boundaries / Chowhoddi</h4>` + rows;
+}
+function valuationHtml() {
+    let h = `<div class="form-row">
+        ${fieldHtml({key:'land_area',label:'Land Area for Valuation (Decimal)',type:'number'})}
+        ${fieldHtml({key:'land_rate',label:'Land Rate per Decimal (BDT)',type:'number'})}
+        ${fieldHtml({key:'fsv_pct',label:'Forced Sale % (default 80)',type:'number'})}
+    </div>`;
+    if (!landOnly()) h += `
+        <h4 style="margin:18px 0 6px;">Building Plan Authorization</h4>
+        <div class="auth-toggle">
+            <label><input type="radio" name="building_authorized" value="yes" checked onchange="updateCalc()">✅ Authorized Plan</label>
+            <label><input type="radio" name="building_authorized" value="no" onchange="updateCalc()">⚠️ Not Authorized</label>
+        </div>
+        <div class="warn" id="unauth-warn" style="display:none;">Plan authorized na hole building value niche
+        dekhano hobe, kintu Total (Land + Building) value-te jog hobe na — total hobe shudhu land value.</div>
+        <h4 style="margin:18px 0 10px;">Technical Details of Building</h4>
+        <div class="form-row">
+            ${['stories','plinth','floor'].map(k => `
+                ${fieldHtml({key:'tech_'+k+'_plan',label:k+' — As per Approved Plan',type:'number'})}
+                ${fieldHtml({key:'tech_'+k+'_physical',label:k+' — As per Physical',type:'number'})}`).join('')}
+        </div>
+        <h4 style="margin:18px 0 10px;">Basis of Valuation of Building</h4>
+        <div id="building-rows"></div>
+        <button class="btn btn-outline btn-sm" onclick="addBuildingRow()">+ Floor / Row</button>
+        <div class="form-row" style="margin-top:14px;">
+            ${fieldHtml({key:'depreciation_pct',label:'Depreciation %',type:'number'})}
+        </div>`;
+    h += `<h4 style="margin:18px 0 10px;">Calculation</h4><div class="calc-box" id="calc-box"></div>
+        <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="aiPriceBasis()">🤖 AI Price Basis</button>
+            <button class="btn btn-outline btn-sm" onclick="qaCheck()">✅ QA Check</button>
+        </div><div id="qa-result" style="margin-top:10px;"></div>`;
+    return h;
+}
+function annexHtml() {
+    return M.ANNEX.map((t, i) => `
+        <div class="row-editor"><strong>Annexure-${M.ROMAN[i]}: ${t}</strong>
+            <div id="photos-ann${i+1}" style="margin:10px 0;"></div>
+            <input type="file" accept="image/*" multiple onchange="addPhotos('ann${i+1}', this)">
+        </div>`).join('');
+}
+function renderSignatories() {
+    document.getElementById('signatories').innerHTML = signatories.map((s, i) => `
+        <div class="form-row">
+            <div class="form-group"><label class="form-label">Signatory ${i+1} Name</label>
+                <input class="form-control" value="${esc(s.name)}" oninput="signatories[${i}].name=this.value;markUnsaved()"></div>
+            <div class="form-group"><label class="form-label">Designation</label>
+                <input class="form-control" value="${esc(s.desig)}" oninput="signatories[${i}].desig=this.value;markUnsaved()"></div>
+        </div>`).join('');
+}
+function addSignatory() { signatories.push({name:'',desig:''}); renderSignatories(); }
+function renderBuildingRows() {
+    const el = document.getElementById('building-rows'); if (!el) return;
+    el.innerHTML = buildingRows.map((r, i) => `
+        <div class="row-editor"><div class="form-row">
+            ${[['name','Name (Foundation/Ground Floor...)'],['area','Construction Area (sft)'],
+               ['cost','Construction Cost per sft (BDT)'],['pct','Complete %'],
+               ['value','Value Override (BDT, optional)']].map(([k,l]) => `
+            <div class="form-group"><label class="form-label">${l}</label>
+                <input class="form-control" value="${esc(r[k])}"
+                    oninput="buildingRows[${i}].${k}=this.value;markUnsaved();updateCalc()"></div>`).join('')}
+        </div><button class="btn btn-sm btn-danger" onclick="buildingRows.splice(${i},1);renderBuildingRows();updateCalc()">Remove</button></div>`).join('');
+}
+function addBuildingRow() { buildingRows.push({name:'',area:'',cost:'',pct:'100',value:''}); renderBuildingRows(); }
+function renderPhotos() {
+    M.ANNEX.forEach((t, i) => {
+        const el = document.getElementById('photos-ann' + (i + 1)); if (!el) return;
+        el.innerHTML = (photos['ann' + (i + 1)] || []).map((p, j) => `
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+                <img src="${p.dataUrl}" style="width:90px;height:64px;object-fit:cover;border-radius:8px;">
+                <input class="form-control" placeholder="Caption" value="${esc(p.caption)}"
+                    oninput="photos['ann${i+1}'][${j}].caption=this.value;markUnsaved()">
+                <button class="btn btn-sm btn-danger" onclick="photos['ann${i+1}'].splice(${j},1);renderPhotos()">✕</button>
+            </div>`).join('');
+    });
+}
+function addPhotos(key, input) {
+    [...input.files].forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => { (photos[key] = photos[key] || []).push({ dataUrl: reader.result, caption: '' });
+            renderPhotos(); markUnsaved(); };
+        reader.readAsDataURL(file);
+    });
+}
+function showSection(id, el) {
+    document.querySelectorAll('.report-section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.section-nav-item').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active'); el.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function collectFormData() {
+    const data = { _formType: formType, building_rows: buildingRows, photos,
+                   _signatories: signatories, chow: {}, tech: {} };
+    document.querySelectorAll('[data-field]').forEach(el => {
+        if (el.dataset.field.startsWith('tech_')) data.tech[el.dataset.field.slice(5)] = el.value;
+        else data[el.dataset.field] = el.value;
+    });
+    document.querySelectorAll('[data-chow]').forEach(el => {
+        const [d, k] = el.dataset.chow.split('.');
+        (data.chow[d] = data.chow[d] || {})[k] = el.value;
+    });
+    const auth = document.querySelector('input[name="building_authorized"]:checked');
+    data.building_authorized = auth ? auth.value : 'yes';
+    return data;
+}
+function fillFormData(data) {
+    formType = data._formType || formType;
+    buildingRows = data.building_rows || buildingRows;
+    photos = data.photos || {}; signatories = data._signatories || signatories;
+    buildForm();
+    document.querySelectorAll('[data-field]').forEach(el => {
+        const k = el.dataset.field;
+        el.value = k.startsWith('tech_') ? (data.tech || {})[k.slice(5)] || '' : data[k] || '';
+    });
+    document.querySelectorAll('[data-chow]').forEach(el => {
+        const [d, k] = el.dataset.chow.split('.');
+        el.value = ((data.chow || {})[d] || {})[k] || '';
+    });
+    const auth = document.querySelector(`input[name="building_authorized"][value="${data.building_authorized || 'yes'}"]`);
+    if (auth) auth.checked = true;
+    updateCalc();
+}
+function updateCalc() {
+    const box = document.getElementById('calc-box'); if (!box) return;
+    const c = M.compute(collectFormData());
+    const warn = document.getElementById('unauth-warn');
+    if (warn) warn.style.display = (!c.landOnly && !c.authorized) ? 'block' : 'none';
+    box.innerHTML =
+        `Land Value: <strong>BDT ${M.fmt(c.landValue)}</strong><br>` +
+        (c.landOnly ? '' : `Building Net Value: <strong>BDT ${M.fmt(c.buildingValue)}</strong>` +
+            (c.authorized ? '<br>' : ' <em>(not considered in total — unauthorized plan)</em><br>')) +
+        `Total Present Market Value: <strong>BDT ${M.fmt(c.pmv)}</strong><br>` +
+        `Total Forced Sale Value (${M.fmt(c.fsvPct)}%): <strong>BDT ${M.fmt(c.fsv)}</strong>`;
+}
+function markUnsaved() {
+    document.getElementById('save-status').textContent = 'Unsaved changes';
+    document.getElementById('save-dot').className = 'save-dot';
+}
+function markSaved() {
+    document.getElementById('save-status').textContent = 'Saved';
+    document.getElementById('save-dot').className = 'save-dot saved';
+}
+async function saveDraft() {
+    const sub = await DB.saveDraft(currentUserId, collectFormData(), currentSubmissionId);
+    if (sub) { currentSubmissionId = sub.id; markSaved(); UI.showToast('Draft saved'); }
+}
+async function submitReport() {
+    if (!confirm('Submit this report?')) return;
+    const sub = await DB.submitReport(currentUserId, collectFormData(), currentSubmissionId);
+    if (sub) { currentSubmissionId = sub.id; markSaved(); UI.showToast('Report submitted'); }
+}
+function previewPDF() { LBFLLandPDF.render(collectFormData(), null, 'preview'); }
+function downloadDocx() { LBFLLandDocx.render(collectFormData(), 'download'); }
+async function aiPriceBasis() {
+    if (!window.AMKAI) return UI.showToast('AI not available');
+    UI.showToast('AI likhche...');
+    const text = await AMKAI.write('price_justification', collectFormData());
+    if (text) { document.querySelector('[data-field="price_basis"]').value = text; markUnsaved(); }
+}
+async function qaCheck() {
+    const fd = collectFormData(), c = M.compute(fd), issues = [];
+    if (!fd.reference_account_name) issues.push('Reference Account Name missing');
+    if (!fd.letter_ref) issues.push('Letter Ref missing');
+    if (!c.landArea || !c.landRate) issues.push('Land area/rate missing — PMV incomplete');
+    if (!c.landOnly && !c.buildingValue) issues.push('Building value 0 — rows check koro');
+    if (!c.landOnly && !c.authorized) issues.push('Building plan unauthorized — building value total-e jog hobe na');
+    if (!Object.values(photos).some(a => a && a.length)) issues.push('Kono annexure photo nai');
+    if (!signatories.some(s => s.name)) issues.push('Signatory missing');
+    document.getElementById('qa-result').innerHTML =
+        '<div class="calc-box">' + (issues.length
+            ? issues.map(i => '⚠️ ' + esc(i)).join('<br>')
+            : '✅ Sob thik ache') + '</div>';
+}
+(async () => {
+    const session = await Auth.requireAuth();
+    if (!session) return;
+    currentUserId = session.user.id;
+    const byBlock = document.querySelector('[data-field="submitted_by_block"]');
+    if (!byBlock.value) byBlock.value =
+        'AMK Associates Limited\n68, Khilgaon Chowdhurypara (4th floor)\nDIT Road, Rampura, Dhaka-1219\nE-mail: amkassociatesbd@gmail.com\nwww.amkadvisory.com';
+    const toBlock = document.querySelector('[data-field="submitted_to_block"]');
+    if (!toBlock.value) toBlock.value =
+        'Mr. Azizur Rahman\nSenior Officer\nHome Loan Department\nRetail Financial Services Division\nLankabangla Finance PLC.';
+    buildForm();
+    if (currentSubmissionId) {
+        const sub = await DB.getSubmission(currentSubmissionId);
+        if (sub && sub.form_data) fillFormData(sub.form_data);
+    }
+    setInterval(() => {
+        if (document.getElementById('save-status').textContent === 'Unsaved changes') saveDraft();
+    }, 90000);
+})();
+</script>
+</body>
+</html>
