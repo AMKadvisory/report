@@ -383,7 +383,7 @@ const LBFLLandModel = (() => {
                 if (fd.ann_master_caption) b.push(P(fd.ann_master_caption, { size: 11, align: 'center', after: 1 }));
                 if (fd.ann_master_sheet) b.push(P(fd.ann_master_sheet, { size: 11, align: 'center', after: 2 }));
             }
-            b.push({ t: 'images', photos: list, perPage: title === 'Photograph of Property' ? 2 : 1 });
+            b.push({ t: 'images', photos: list, qr: title.startsWith('QR Code'), perPage: list.length >= 2 ? 2 : 1 });
             if (title === 'QR Code for Map of the Property') {
                 b.push(P('Instructions for use:', { size: 11, bold: true, after: 1 }));
                 ['Download & install any QR Code scanner/reader.',

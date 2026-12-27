@@ -1,10 +1,1 @@
-{
-  "versionCode": 106,
-  "versionName": "2.6",
-  "apkUrl": "https://github.com/AMKadvisory/report/releases/download/v2.6/AMK-Advisory.apk",
-  "minNativeCode": 106,
-  "notes": "Add files via upload",
-  "webVersion": "w6-8d6c6c0",
-  "webUrl": "https://github.com/AMKadvisory/report/releases/download/web-latest/web-w6-8d6c6c0.zip",
-  "updatedAt": "2026-12-27T05:25:34.089Z"
-}
+{"versionCode": 23, "versionName": "2.3", "apkUrl": "https://github.com/AMKadvisory/report/releases/download/v2.3/AMK-Advisory.apk"}

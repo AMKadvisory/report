@@ -140,6 +140,7 @@ const LBFLLandDocx = (() => {
             return imagePara(dataUrl, dims.w * scale, dims.h * scale);
         }
 
+        async function exactImagePara(dataUrl, wmm, hmm) { return imagePara(dataUrl, wmm, hmm); }
         let body = '';
         // ── Cover ──
         body += para('', { after: 18 });
@@ -179,7 +180,7 @@ const LBFLLandDocx = (() => {
             });
             else if (blk.t === 'images') {
                 for (const p of (blk.photos || [])) {
-                    body += await sizedImagePara(p.dataUrl, 165.55, blk.perPage === 1 ? 215 : 105);
+                    body += await exactImagePara(p.dataUrl, blk.qr ? 50.8 : 158.24, blk.qr ? 50.8 : (blk.perPage === 2 ? 101.6 : 177.8));
                     if (p.caption) body += para(p.caption, { size: 11, align: 'center', after: 3 });
                 }
             } else if (blk.t === 'signatures') {

@@ -124,24 +124,27 @@ const LBFLLandPDF = {
                 return y + 4.5;
             }
             function images(y, blk) {
-                const list = blk.photos || [];
-                list.forEach((p, i) => {
-                    if (!p.dataUrl) return;
-                    let iw = CW, ih = 110;
-                    try {
-                        const props = doc.getImageProperties(p.dataUrl);
-                        const scale = Math.min(CW / props.width, (blk.perPage === 1 ? 215 : 105) / props.height);
-                        iw = props.width * scale; ih = props.height * scale;
-                    } catch (e) { /* keep defaults */ }
-                    y = ensure(y, ih + 8);
-                    try { doc.addImage(p.dataUrl, ML + (CW - iw) / 2, y, iw, ih); } catch (e) { /* skip bad image */ }
-                    y += ih + 2;
-                    if (p.caption) y = para(y + 3, p.caption, { size: 11, align: 'center', after: 3 });
-                    else y += 3;
-                });
-                return y;
-            }
-            function signatures(y, blk) {
+            const list = blk.photos || [];
+            list.forEach((p, idx) => {
+                if (!p.dataUrl) return;
+                const w = blk.qr ? 50.8 : 158.24;               // QR 2in, photo 6.23in
+                const h = blk.qr ? 50.8 : (blk.perPage === 2 ? 101.6 : 177.8); // 4in / 7in
+                y = ensure(y, h + (p.caption ? 8 : 4));
+                try { doc.addImage(p.dataUrl, 'JPEG', ML + (CW - w) / 2, y, w, h); }
+                catch (e) { try { doc.addImage(p.dataUrl, ML + (CW - w) / 2, y, w, h); } catch (e2) {} }
+                y += h + 2;
+                if (p.caption) {
+                    setFont('normal', 11);
+                    wrap(p.caption, CW, 11, 'normal').forEach(l => {
+                        doc.text(l, ML + CW / 2, y, { align: 'center' }); y += lineH(11);
+                    });
+                    y += 2;
+                }
+                if (blk.perPage === 2 && idx % 2 === 1 && idx < list.length - 1) { newPage(); y = MT; }
+            });
+            return y;
+        }
+        function signatures(y, blk) {
                 const signs = (blk.signs || []).filter(s => s.name || s.img);
                 if (!signs.length) return y;
                 y = ensure(y, 12);
